@@ -1,0 +1,76 @@
+from __future__ import annotations
+
+import pandas as pd
+import pytest
+
+from bev_forecast.data.datasets import (
+    find_share_violations,
+    load_thesis_multivariate,
+    load_thesis_univariate,
+    to_monthly_index,
+)
+from bev_forecast.data.preprocessing import (
+    apply_thesis_outlier_fixes,
+    replace_with_neighbour_mean,
+    select_countries_by_mean,
+    split_last,
+    thesis_train_size,
+)
+
+THESIS_COUNTRIES = [
+    "Austria", "Belgium", "Denmark", "Finland", "France", "Germany", "Hungary", "Iceland",
+    "Ireland", "Italy", "Liechtenstein", "Lithuania", "Luxembourg", "Netherlands", "Norway",
+    "Portugal", "Romania", "Slovenia", "Sweden", "Switzerland", "United Kingdom",
+]  # fmt: skip
+
+
+def test_thesis_outlier_fix_replaces_ireland_december_2021_without_mutating_input() -> None:
+    raw = load_thesis_multivariate()
+
+    fixed = apply_thesis_outlier_fixes(raw)
+
+    assert fixed.loc["2021-12-01", "Ireland"] == 14.08
+    assert raw.loc["2021-12-01", "Ireland"] == 111.32
+    assert find_share_violations(fixed) == []
+
+
+def test_country_selection_reproduces_the_21_thesis_countries() -> None:
+    fixed = apply_thesis_outlier_fixes(load_thesis_multivariate())
+
+    assert select_countries_by_mean(fixed, threshold=3.0) == THESIS_COUNTRIES
+
+
+def test_country_selection_can_ignore_data_after_a_cutoff() -> None:
+    frame = pd.DataFrame(
+        {"A": [1.0, 1.0, 10.0], "B": [5.0, 5.0, 5.0]},
+        index=to_monthly_index(["2020-01-01", "2020-02-01", "2020-03-01"]),
+    )
+
+    assert select_countries_by_mean(frame, 3.0) == ["A", "B"]
+    assert select_countries_by_mean(frame, 3.0, until="2020-02-01") == ["B"]
+
+
+def test_replace_with_neighbour_mean_needs_both_neighbours() -> None:
+    frame = pd.DataFrame({"A": [1.0, 2.0]}, index=to_monthly_index(["2020-01-01", "2020-02-01"]))
+
+    with pytest.raises(ValueError, match="previous and a next month"):
+        replace_with_neighbour_mean(frame, "A", "2020-01-01")
+
+
+def test_thesis_split_fractions_equal_a_six_month_holdout() -> None:
+    univariate = load_thesis_univariate()
+    multivariate = load_thesis_multivariate()
+
+    assert thesis_train_size(len(univariate), 0.92) == len(univariate) - 6 == 63
+    assert thesis_train_size(len(multivariate), 0.80) == len(multivariate) - 6 == 23
+    train, test = split_last(univariate, horizon=6)
+    assert (train.index[-1], test.index[0]) == (
+        pd.Timestamp("2022-03-01"),
+        pd.Timestamp("2022-04-01"),
+    )
+
+
+@pytest.mark.parametrize("horizon", [0, 69])
+def test_split_last_rejects_invalid_horizons(horizon: int) -> None:
+    with pytest.raises(ValueError, match="horizon"):
+        split_last(load_thesis_univariate(), horizon)
