@@ -205,7 +205,7 @@ def load_germany_series(paths: ProjectPaths | None = None) -> pd.DataFrame:
         DataValidationError: If the months have gaps or a share is missing or out of range.
     """
     # Read with nullable integer columns: the counts are empty for months from the thesis data.
-    path = (paths or get_paths()).processed / GERMANY_SERIES_FILE
+    path = (paths or get_paths()).processed_data / GERMANY_SERIES_FILE
     frame = pd.read_csv(
         path,
         dtype={"bev_registrations": "Int64", "total_registrations": "Int64", "source": "string"},

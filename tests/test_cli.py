@@ -50,7 +50,7 @@ def project_copy(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         The temporary project root.
     """
     # Copy data/raw/ only; data/processed/ is rebuilt by the commands under test.
-    shutil.copytree(get_paths().raw, tmp_path / "data" / "raw")
+    shutil.copytree(get_paths().raw_data, tmp_path / "data" / "raw")
     monkeypatch.setenv(ROOT_ENV_VAR, str(tmp_path))
     return tmp_path
 

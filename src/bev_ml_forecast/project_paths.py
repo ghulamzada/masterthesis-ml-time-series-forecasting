@@ -81,24 +81,24 @@ class ProjectPaths:
         return self.root / "data"
 
     @property
-    def raw(self) -> Path:
+    def raw_data(self) -> Path:
         """Directory ``data/raw/`` with the committed source data."""
         return self.data / "raw"
 
     @property
     def thesis_data(self) -> Path:
         """Directory ``data/raw/thesis/`` with the datasets exactly as used in the 2022 thesis."""
-        return self.raw / "thesis"
+        return self.raw_data / "thesis"
 
     @property
     def eafo_data(self) -> Path:
         """Directory ``data/raw/eafo/`` with the EAFO registration counts."""
-        return self.raw / "eafo"
+        return self.raw_data / "eafo"
 
     @property
     def kba_data(self) -> Path:
         """Directory ``data/raw/kba/`` with small, committed extracts of the KBA workbooks."""
-        return self.raw / "kba"
+        return self.raw_data / "kba"
 
     @property
     def kba_cache(self) -> Path:
@@ -106,7 +106,7 @@ class ProjectPaths:
         return self.data / "external" / "kba"
 
     @property
-    def processed(self) -> Path:
+    def processed_data(self) -> Path:
         """Directory ``data/processed/`` with the datasets built from the raw data."""
         return self.data / "processed"
 

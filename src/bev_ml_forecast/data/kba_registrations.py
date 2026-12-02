@@ -133,7 +133,7 @@ def month_from_file_name(name: str) -> pd.Timestamp | None:
 # --- Parsing -------------------------------------------------------------------------------------
 
 
-def _clean(value: object) -> object:
+def _normalise_whitespace(value: object) -> object:
     r"""Normalise the whitespace in a table cell so that labels can be compared exactly.
 
     KBA labels contain line breaks and repeated spaces (``"Kraftfahrzeuge\ninsgesamt"``). These
@@ -146,14 +146,14 @@ def _clean(value: object) -> object:
         The cleaned text, or ``value`` itself if it is not a string.
 
     Example:
-        >>> _clean("Kraftfahrzeuge\n  insgesamt ")
+        >>> _normalise_whitespace("Kraftfahrzeuge\n  insgesamt ")
         'Kraftfahrzeuge insgesamt'
     """
     # Collapse any run of whitespace (including line breaks) into one space.
     return re.sub(r"\s+", " ", value).strip() if isinstance(value, str) else value
 
 
-def _to_count(value: object, *, label: str) -> int:
+def _parse_registration_count(value: object, *, label: str) -> int:
     """Convert a table cell to a registration count.
 
     Text cells may contain thousands separators (``"1.234"``) or spaces, and the KBA writes a dash
@@ -170,9 +170,9 @@ def _to_count(value: object, *, label: str) -> int:
         KbaParseError: If the cell does not contain a count.
 
     Example:
-        >>> _to_count("1.234", label="BEV")
+        >>> _parse_registration_count("1.234", label="BEV")
         1234
-        >>> _to_count("-", label="BEV")
+        >>> _parse_registration_count("-", label="BEV")
         0
     """
     if isinstance(value, str):
@@ -191,7 +191,7 @@ def _to_count(value: object, *, label: str) -> int:
     raise KbaParseError(f"{label}: expected a count, found {value!r}")
 
 
-def _find_column(cells: pd.DataFrame, header: str, *, max_rows: int = 30) -> int:
+def _find_column_by_header(cells: pd.DataFrame, header: str, *, max_rows: int = 30) -> int:
     """Find the column that contains a header label.
 
     Searches the first ``max_rows`` rows cell by cell, because the header rows of the KBA table
@@ -266,11 +266,11 @@ def parse_fz28(path: Path) -> Fz28Record:
         sheet = next((s for s in workbook.sheet_names if _SUMMARY_SHEET.fullmatch(s.strip())), None)
         if sheet is None:
             raise KbaParseError(f"{path.name}: sheet 'FZ 28.1' not found")
-        cells = workbook.parse(sheet, header=None, dtype=object).map(_clean)
+        cells = workbook.parse(sheet, header=None, dtype=object).map(_normalise_whitespace)
 
     # 2. + 3. Locate the columns by label, then the reporting month.
-    total_column = _find_column(cells, "Kraftfahrzeuge insgesamt")
-    bev_column = _find_column(cells, "Elektro (BEV)")
+    total_column = _find_column_by_header(cells, "Kraftfahrzeuge insgesamt")
+    bev_column = _find_column_by_header(cells, "Elektro (BEV)")
     month_row, month = _find_report_month(cells)
     # A workbook named fz28_2026_09.xlsx must report September 2026.
     expected_month = month_from_file_name(path.name)
@@ -285,15 +285,17 @@ def parse_fz28(path: Path) -> Fz28Record:
     ]
     if not car_rows:
         raise KbaParseError(f"{path.name}: row 'Personenkraftwagen' not found")
-    total = _to_count(cells.iat[car_rows[0], total_column], label=f"{path.name} total")
-    bev = _to_count(cells.iat[car_rows[0], bev_column], label=f"{path.name} BEV")
+    total = _parse_registration_count(
+        cells.iat[car_rows[0], total_column], label=f"{path.name} total"
+    )
+    bev = _parse_registration_count(cells.iat[car_rows[0], bev_column], label=f"{path.name} BEV")
     # Sanity check: there must be registrations, and BEV are a subset of all cars.
     if total == 0 or bev > total:
         raise KbaParseError(f"{path.name}: implausible counts (total={total}, BEV={bev})")
     return Fz28Record(month, total, bev, path.name)
 
 
-def parse_directory(directory: Path) -> list[Fz28Record]:
+def parse_fz28_directory(directory: Path) -> list[Fz28Record]:
     """Parse every ``fz28_*.xlsx`` workbook in a directory.
 
     Args:
@@ -312,7 +314,7 @@ def parse_directory(directory: Path) -> list[Fz28Record]:
 # --- Downloading ---------------------------------------------------------------------------------
 
 
-def make_client(timeout: float = 60.0) -> httpx.Client:
+def make_kba_http_client(timeout: float = 60.0) -> httpx.Client:
     """Create an HTTP client that identifies this project to the KBA web server.
 
     Args:
@@ -326,7 +328,7 @@ def make_client(timeout: float = 60.0) -> httpx.Client:
     return httpx.Client(headers={"User-Agent": USER_AGENT}, timeout=timeout, follow_redirects=True)
 
 
-def _get(
+def _get_with_retries(
     client: httpx.Client, url: str, *, attempts: int = 3, backoff: float = 2.0
 ) -> httpx.Response:
     """Send a GET request and retry on network or HTTP errors.
@@ -335,7 +337,7 @@ def _get(
     get past short outages without hammering the server.
 
     Args:
-        client: The HTTP client to use (see :func:`make_client`).
+        client: The HTTP client to use (see :func:`make_kba_http_client`).
         url: The URL to fetch.
         attempts: Maximum number of attempts.
         backoff: Seconds to wait after the first failure; multiplied by the attempt number.
@@ -368,7 +370,7 @@ def discover_fz28_months(client: httpx.Client) -> list[pd.Timestamp]:
     are read from these links; links that appear several times are counted once.
 
     Args:
-        client: The HTTP client to use (see :func:`make_client`).
+        client: The HTTP client to use (see :func:`make_kba_http_client`).
 
     Returns:
         The available months in ascending order.
@@ -377,7 +379,7 @@ def discover_fz28_months(client: httpx.Client) -> list[pd.Timestamp]:
         KbaDownloadError: If the page cannot be fetched or links no workbook at all.
     """
     # Collect the months of all workbook links on the page (a set removes duplicates).
-    page = _get(client, PRODUCT_PAGE_URL).text
+    page = _get_with_retries(client, PRODUCT_PAGE_URL).text
     months = {pd.Timestamp(year=int(y), month=int(m), day=1) for y, m in _FILE_NAME.findall(page)}
     # No links at all means the page layout changed or the request was blocked.
     if not months:
@@ -394,7 +396,7 @@ def download_fz28(month: pd.Timestamp, directory: Path, client: httpx.Client) ->
     Args:
         month: The month to download.
         directory: Target folder, e.g. the download cache ``data/external/kba/``.
-        client: The HTTP client to use (see :func:`make_client`).
+        client: The HTTP client to use (see :func:`make_kba_http_client`).
 
     Returns:
         The path of the downloaded workbook.
@@ -403,7 +405,7 @@ def download_fz28(month: pd.Timestamp, directory: Path, client: httpx.Client) ->
         KbaDownloadError: If the download fails or does not return an Excel workbook.
     """
     # Excel workbooks are ZIP files, which start with the bytes "PK".
-    response = _get(client, DOWNLOAD_URL.format(year=month.year, month=month.month))
+    response = _get_with_retries(client, DOWNLOAD_URL.format(year=month.year, month=month.month))
     if not response.content.startswith(b"PK"):
         raise KbaDownloadError(f"FZ28 {month:%Y-%m}: the response is not an Excel workbook")
     # Write to a temporary file, then rename it in one step.
@@ -418,7 +420,7 @@ def download_fz28(month: pd.Timestamp, directory: Path, client: httpx.Client) ->
 # --- Extract table -------------------------------------------------------------------------------
 
 
-def records_to_frame(records: Iterable[Fz28Record]) -> pd.DataFrame:
+def records_to_extract(records: Iterable[Fz28Record]) -> pd.DataFrame:
     """Convert FZ28 records to the extract table.
 
     Args:
@@ -438,7 +440,9 @@ def records_to_frame(records: Iterable[Fz28Record]) -> pd.DataFrame:
     )
 
 
-def merge_records(extract: pd.DataFrame, records: Iterable[Fz28Record]) -> pd.DataFrame:
+def merge_records_into_extract(
+    extract: pd.DataFrame, records: Iterable[Fz28Record]
+) -> pd.DataFrame:
     """Add records to the extract table; a new record replaces an existing row of the same month.
 
     Args:
@@ -456,7 +460,7 @@ def merge_records(extract: pd.DataFrame, records: Iterable[Fz28Record]) -> pd.Da
         for row in extract.itertuples(index=False)
         if row.month not in new
     ]
-    return records_to_frame([*existing, *new.values()])
+    return records_to_extract([*existing, *new.values()])
 
 
 def load_kba_extract(path: Path) -> pd.DataFrame:
@@ -466,11 +470,11 @@ def load_kba_extract(path: Path) -> pd.DataFrame:
         path: CSV file written by :func:`save_kba_extract`.
 
     Returns:
-        The extract table (see :func:`records_to_frame`).
+        The extract table (see :func:`records_to_extract`).
     """
     # A missing file is not an error: the first update starts from an empty table.
     if not path.exists():
-        return records_to_frame([])
+        return records_to_extract([])
     frame = pd.read_csv(path, parse_dates=["month"])
     return frame.astype({"total_registrations": "int64", "bev_registrations": "int64"})
 
@@ -479,7 +483,7 @@ def save_kba_extract(extract: pd.DataFrame, path: Path) -> None:
     """Write the extract table to CSV, creating the parent folder if necessary.
 
     Args:
-        extract: The extract table (see :func:`records_to_frame`).
+        extract: The extract table (see :func:`records_to_extract`).
         path: Target CSV file.
     """
     # Months are written as YYYY-MM-DD, the format used by all CSV files of the project.
@@ -509,7 +513,7 @@ def update_kba_extract(
     Args:
         extract: The current extract table.
         cache_dir: Download cache, e.g. ``data/external/kba/``.
-        client: The HTTP client to use (see :func:`make_client`).
+        client: The HTTP client to use (see :func:`make_kba_http_client`).
         refresh: Re-download and re-parse every published month, to pick up KBA corrections.
         delay: Seconds to wait between two downloads.
         on_download: Optional callback, called with the month after each download (e.g. to
@@ -538,4 +542,4 @@ def update_kba_extract(
                 on_download(month)
         # 4. Parse the cached or freshly downloaded workbook.
         records.append(parse_fz28(path))
-    return merge_records(extract, records), months
+    return merge_records_into_extract(extract, records), months

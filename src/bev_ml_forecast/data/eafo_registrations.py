@@ -27,7 +27,7 @@ TOTAL_SHEET = "Reg_All_M1_M"
 COUNT_COLUMNS = ("month", "country", "bev_registrations", "total_registrations")
 
 
-def _month_columns(columns: Iterable[object]) -> dict[object, pd.Timestamp]:
+def _parse_month_columns(columns: Iterable[object]) -> dict[object, pd.Timestamp]:
     """Map EAFO month labels to month-start timestamps.
 
     EAFO labels each month column with the month's last day, e.g. ``31-1-2020``. Depending on how
@@ -41,7 +41,7 @@ def _month_columns(columns: Iterable[object]) -> dict[object, pd.Timestamp]:
         A mapping from each month column label to the first day of that month, in column order.
 
     Example:
-        >>> _month_columns(["Country", "31-1-2020", "29-2-2020"])
+        >>> _parse_month_columns(["Country", "31-1-2020", "29-2-2020"])
         {'31-1-2020': Timestamp('2020-01-01 00:00:00'),
          '29-2-2020': Timestamp('2020-02-01 00:00:00')}
     """
@@ -63,12 +63,14 @@ def _month_columns(columns: Iterable[object]) -> dict[object, pd.Timestamp]:
     return months
 
 
-def _monthly_matrix(frame: pd.DataFrame, months: Mapping[object, pd.Timestamp]) -> pd.DataFrame:
+def _country_by_month_matrix(
+    frame: pd.DataFrame, months: Mapping[object, pd.Timestamp]
+) -> pd.DataFrame:
     """Select the month columns of a frame and relabel them with month-start timestamps.
 
     Args:
         frame: A frame indexed by country with EAFO month columns.
-        months: Mapping from the month column labels to timestamps (see :func:`_month_columns`).
+        months: Mapping from the month column labels to timestamps (see :func:`_parse_month_columns`).
 
     Returns:
         A country x month matrix whose column labels are month-start timestamps.
@@ -77,7 +79,7 @@ def _monthly_matrix(frame: pd.DataFrame, months: Mapping[object, pd.Timestamp]) 
     return frame[list(months)].rename(columns=dict(months))
 
 
-def eafo_counts_from_frames(bev_frame: pd.DataFrame, total_frame: pd.DataFrame) -> pd.DataFrame:
+def eafo_counts_from_sheets(bev_frame: pd.DataFrame, total_frame: pd.DataFrame) -> pd.DataFrame:
     """Reduce the two EAFO sheets to a long table of monthly BEV and total registrations.
 
     Steps:
@@ -99,13 +101,15 @@ def eafo_counts_from_frames(bev_frame: pd.DataFrame, total_frame: pd.DataFrame) 
     """
     # 1. BEV registrations per country and month (summed over brands and models).
     bev_rows = bev_frame[bev_frame["Drive Train"] == "BEV"]
-    bev_months = _month_columns(bev_rows.columns)
-    bev = _monthly_matrix(bev_rows.groupby("Country").sum(numeric_only=True), bev_months)
+    bev_months = _parse_month_columns(bev_rows.columns)
+    bev = _country_by_month_matrix(bev_rows.groupby("Country").sum(numeric_only=True), bev_months)
     # 2. Drop the zero-padded future months.
     bev = bev.loc[:, bev.sum(axis=0) > 0]
 
     # Total M1 registrations per country and month.
-    total = _monthly_matrix(total_frame.set_index("Country"), _month_columns(total_frame.columns))
+    total = _country_by_month_matrix(
+        total_frame.set_index("Country"), _parse_month_columns(total_frame.columns)
+    )
 
     # 3. Align both matrices on the months and countries they share.
     months = bev.columns.intersection(total.columns).sort_values()
@@ -132,13 +136,13 @@ def read_eafo_exports(bev_workbook: Path, total_workbook: Path) -> pd.DataFrame:
         total_workbook: The export ``Road - Registrations_total.xlsx``.
 
     Returns:
-        The counts table described in :func:`eafo_counts_from_frames`.
+        The counts table described in :func:`eafo_counts_from_sheets`.
     """
     # Read the one relevant sheet of each workbook ...
     bev_frame = pd.read_excel(bev_workbook, sheet_name=BEV_SHEET)
     total_frame = pd.read_excel(total_workbook, sheet_name=TOTAL_SHEET)
     # ... and reduce both to monthly counts per country.
-    return eafo_counts_from_frames(bev_frame, total_frame)
+    return eafo_counts_from_sheets(bev_frame, total_frame)
 
 
 def load_eafo_counts(path: Path) -> pd.DataFrame:
@@ -158,7 +162,7 @@ def save_eafo_counts(counts: pd.DataFrame, path: Path) -> None:
     """Write a counts table to CSV, creating the parent folder if necessary.
 
     Args:
-        counts: The counts table described in :func:`eafo_counts_from_frames`.
+        counts: The counts table described in :func:`eafo_counts_from_sheets`.
         path: Target CSV file.
     """
     # Months are written as YYYY-MM-DD, the format used by all CSV files of the project.
@@ -173,7 +177,7 @@ def compute_bev_shares(counts: pd.DataFrame, decimals: int = 2) -> pd.DataFrame:
     reproduces ``01_Multivariate_BEV_PKW_Dataset.csv`` exactly.
 
     Args:
-        counts: The counts table described in :func:`eafo_counts_from_frames`.
+        counts: The counts table described in :func:`eafo_counts_from_sheets`.
         decimals: Number of decimals to round the shares to.
 
     Returns:

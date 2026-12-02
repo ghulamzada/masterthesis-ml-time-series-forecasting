@@ -18,7 +18,7 @@ SOURCE_THESIS = "thesis"
 SOURCE_KBA = "kba_fz28"
 
 
-def kba_bev_share(extract: pd.DataFrame) -> pd.Series:
+def compute_kba_bev_share(extract: pd.DataFrame) -> pd.Series:
     """Compute the monthly BEV share in percent from the KBA extract.
 
     The share is ``bev_registrations / total_registrations * 100``, rounded to two decimals like
@@ -26,7 +26,7 @@ def kba_bev_share(extract: pd.DataFrame) -> pd.Series:
 
     Args:
         extract: The KBA FZ28 extract (see
-            :func:`bev_ml_forecast.data.kba_registrations.records_to_frame`).
+            :func:`bev_ml_forecast.data.kba_registrations.records_to_extract`).
 
     Returns:
         The shares as a series named ``bev_share_pct`` with a monthly index.
@@ -40,7 +40,9 @@ def kba_bev_share(extract: pd.DataFrame) -> pd.Series:
     return pd.Series(shares.to_numpy(), index=to_monthly_index(extract["month"]), name=TARGET)
 
 
-def overlap_mismatches(thesis: pd.Series, kba: pd.Series, tolerance: float = 1e-9) -> pd.DataFrame:
+def find_overlap_mismatches(
+    thesis: pd.Series, kba: pd.Series, tolerance: float = 1e-9
+) -> pd.DataFrame:
     """Find the months in which both sources exist but disagree.
 
     Args:
@@ -88,8 +90,8 @@ def build_germany_series(
     thesis_only = thesis
     if not extract.empty:
         # 1. Both sources must agree wherever they overlap.
-        kba = kba_bev_share(extract)
-        mismatches = overlap_mismatches(thesis, kba, tolerance)
+        kba = compute_kba_bev_share(extract)
+        mismatches = find_overlap_mismatches(thesis, kba, tolerance)
         if not mismatches.empty:
             raise DataValidationError(f"KBA FZ28 and the thesis dataset disagree:\n{mismatches}")
         # 2. KBA wins in every month it covers; the thesis data keeps the other months.

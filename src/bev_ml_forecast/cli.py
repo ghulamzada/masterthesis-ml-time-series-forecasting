@@ -66,7 +66,7 @@ def version() -> None:
     typer.echo(__version__)
 
 
-def _month_range(index: pd.DatetimeIndex) -> str:
+def _format_month_range(index: pd.DatetimeIndex) -> str:
     """Format the first and the last month of a monthly index for console messages.
 
     Args:
@@ -76,14 +76,14 @@ def _month_range(index: pd.DatetimeIndex) -> str:
         A text such as ``"2017-01 to 2026-10"``.
 
     Example:
-        >>> _month_range(pd.date_range("2017-01-01", "2026-10-01", freq="MS"))
+        >>> _format_month_range(pd.date_range("2017-01-01", "2026-10-01", freq="MS"))
         '2017-01 to 2026-10'
     """
     # Only the first and the last month are shown, formatted as YYYY-MM.
     return f"{index[0]:%Y-%m} to {index[-1]:%Y-%m}"
 
 
-def _relative(path: Path, paths: ProjectPaths) -> str:
+def _display_path(path: Path, paths: ProjectPaths) -> str:
     """Show a path relative to the project root if it lies inside the project.
 
     Args:
@@ -97,7 +97,7 @@ def _relative(path: Path, paths: ProjectPaths) -> str:
     return str(path.relative_to(paths.root)) if path.is_relative_to(paths.root) else str(path)
 
 
-def _build_germany(paths: ProjectPaths) -> pd.DataFrame:
+def _build_germany_series_from_raw_data(paths: ProjectPaths) -> pd.DataFrame:
     """Build Germany's monthly BEV series from the committed raw data.
 
     Loads the thesis dataset (2017-01 to 2022-09) and the KBA FZ28 extract (2021-01 onwards) and
@@ -156,12 +156,12 @@ def data_update(
     extract = kba_registrations.load_kba_extract(extract_path)
     if offline:
         # 2. Offline: parse every workbook that is already in the download cache.
-        records = kba_registrations.parse_directory(paths.kba_cache)
-        extract = kba_registrations.merge_records(extract, records)
-        typer.echo(f"Parsed {len(records)} workbook(s) in {_relative(paths.kba_cache, paths)}.")
+        records = kba_registrations.parse_fz28_directory(paths.kba_cache)
+        extract = kba_registrations.merge_records_into_extract(extract, records)
+        typer.echo(f"Parsed {len(records)} workbook(s) in {_display_path(paths.kba_cache, paths)}.")
     else:
         # 2. Online: download the missing months (all months with --refresh) and parse them.
-        with kba_registrations.make_client() as client:
+        with kba_registrations.make_kba_http_client() as client:
             extract, months = kba_registrations.update_kba_extract(
                 extract,
                 paths.kba_cache,
@@ -181,7 +181,7 @@ def data_update(
 def data_build() -> None:
     """Rebuild ``data/processed/`` from the committed raw data (no network access).
 
-    Combines the thesis dataset with the KBA extract (see :func:`_build_germany`) and writes the
+    Combines the thesis dataset with the KBA extract (see :func:`_build_germany_series_from_raw_data`) and writes the
     result to ``data/processed/germany_bev_share_monthly.csv``.
 
     Raises:
@@ -189,12 +189,12 @@ def data_build() -> None:
     """
     # Combine the raw sources into one monthly series ...
     paths = get_paths()
-    series = _build_germany(paths)
+    series = _build_germany_series_from_raw_data(paths)
     # ... and write it to data/processed/.
-    path = paths.processed / GERMANY_SERIES_FILE
+    path = paths.processed_data / GERMANY_SERIES_FILE
     save_germany_series(series, path)
     typer.echo(
-        f"Germany: {len(series)} months ({_month_range(series.index)}) -> {_relative(path, paths)}"
+        f"Germany: {len(series)} months ({_format_month_range(series.index)}) -> {_display_path(path, paths)}"
     )
 
 
@@ -229,7 +229,7 @@ def data_build_eafo(
     months = pd.DatetimeIndex(counts["month"].unique())
     typer.echo(
         f"EAFO: {counts['country'].nunique()} countries, {len(months)} months "
-        f"({_month_range(months)}) -> {_relative(path, paths)}"
+        f"({_format_month_range(months)}) -> {_display_path(path, paths)}"
     )
 
 
@@ -250,7 +250,7 @@ def _check_thesis_univariate(paths: ProjectPaths) -> str:
     """
     # The loader raises DataValidationError for gaps or invalid shares.
     series = load_thesis_univariate(paths)
-    return f"{len(series)} months ({_month_range(series.index)})"
+    return f"{len(series)} months ({_format_month_range(series.index)})"
 
 
 def _check_thesis_multivariate(paths: ProjectPaths) -> str:
@@ -280,7 +280,7 @@ def _check_thesis_multivariate(paths: ProjectPaths) -> str:
     # Mention the known anomalies in the summary, so they stay visible.
     notes = ", ".join(f"{v.column} {v.month:%Y-%m} = {v.value} %" for v in violations)
     known_note = f"; known anomaly fixed in preprocessing: {notes}" if notes else ""
-    return f"{len(frame)} months x {frame.shape[1]} countries ({_month_range(frame.index)}){known_note}"
+    return f"{len(frame)} months x {frame.shape[1]} countries ({_format_month_range(frame.index)}){known_note}"
 
 
 def _check_eafo_counts(paths: ProjectPaths) -> str:
@@ -324,7 +324,7 @@ def _check_kba_extract(paths: ProjectPaths) -> str:
     # Converting the months to a monthly index validates them.
     extract = kba_registrations.load_kba_extract(paths.kba_data / KBA_EXTRACT_FILE)
     index = to_monthly_index(extract["month"])
-    return f"{len(index)} months ({_month_range(index)})"
+    return f"{len(index)} months ({_format_month_range(index)})"
 
 
 def _check_germany_series(paths: ProjectPaths) -> str:
@@ -344,13 +344,15 @@ def _check_germany_series(paths: ProjectPaths) -> str:
     """
     # Load the stored series and rebuild it from the raw data.
     stored = load_germany_series(paths)
-    rebuilt = _build_germany(paths)
+    rebuilt = _build_germany_series_from_raw_data(paths)
     # Both must be identical; otherwise the processed file is out of date.
     if not stored.equals(rebuilt):
         raise DataValidationError(
             f"{GERMANY_SERIES_FILE} is out of date; run `bev-ml-forecast data build`"
         )
-    return f"{len(stored)} months ({_month_range(stored.index)}), consistent with the raw data"
+    return (
+        f"{len(stored)} months ({_format_month_range(stored.index)}), consistent with the raw data"
+    )
 
 
 @data_app.command("validate", help="Check all datasets. Exits with status 1 if any check fails.")

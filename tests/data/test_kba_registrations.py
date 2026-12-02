@@ -63,7 +63,7 @@ def test_parse_fz28_requires_the_summary_sheet(
         kba_registrations.parse_fz28(path)
 
 
-def _workbook_bytes(factory: Fz28Factory, tmp_path: Path, month: pd.Timestamp) -> bytes:
+def _fz28_workbook_bytes(factory: Fz28Factory, tmp_path: Path, month: pd.Timestamp) -> bytes:
     """Create an FZ28 workbook (1000 cars, 250 of them BEV) and return its file content.
 
     Args:
@@ -94,13 +94,18 @@ class FakeKbaServer:
         factory: The workbook factory used to create the served workbooks.
         tmp_path: Folder in which the served workbooks are created.
         months: Months for which a workbook is published.
-        workbook: ``True`` to serve real workbooks; ``False`` to serve an HTML page instead, as a
+        serve_workbooks: ``True`` to serve real workbooks; ``False`` to serve an HTML page instead, as a
             blocking proxy would.
         downloads: Months (``YYYY-MM``) of all workbook requests, in request order.
     """
 
     def __init__(
-        self, factory: Fz28Factory, tmp_path: Path, months: list[str], *, workbook: bool = True
+        self,
+        factory: Fz28Factory,
+        tmp_path: Path,
+        months: list[str],
+        *,
+        serve_workbooks: bool = True,
     ) -> None:
         """Set up the server.
 
@@ -108,12 +113,12 @@ class FakeKbaServer:
             factory: The workbook factory (fixture ``make_fz28_workbook``).
             tmp_path: Folder in which the served workbooks are created.
             months: Published months as ``YYYY-MM-DD``.
-            workbook: ``False`` to answer workbook requests with an HTML page.
+            serve_workbooks: ``False`` to answer workbook requests with an HTML page.
         """
         self.factory = factory
         self.tmp_path = tmp_path
         self.months = [pd.Timestamp(m) for m in months]
-        self.workbook = workbook
+        self.serve_workbooks = serve_workbooks
         self.downloads: list[str] = []
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
@@ -123,7 +128,7 @@ class FakeKbaServer:
             request: The request sent by the client under test.
 
         Returns:
-            The product page, a workbook (or an HTML page if ``workbook`` is ``False``), or 404.
+            The product page, a workbook (or an HTML page if ``serve_workbooks`` is ``False``), or 404.
         """
         url = str(request.url)
         # Product page: each workbook is linked twice, like on the real page.
@@ -137,8 +142,8 @@ class FakeKbaServer:
         if month in self.months:
             self.downloads.append(f"{month:%Y-%m}")
             body = (
-                _workbook_bytes(self.factory, self.tmp_path, month)
-                if self.workbook
+                _fz28_workbook_bytes(self.factory, self.tmp_path, month)
+                if self.serve_workbooks
                 else b"<html>blocked</html>"
             )
             return httpx.Response(200, content=body)
@@ -160,7 +165,7 @@ def test_update_extract_downloads_only_missing_months(
     """With 2026-09 already in the extract, only 2026-10 is downloaded, cached and added."""
     # The server publishes September and October; the extract already contains September.
     server = FakeKbaServer(make_fz28_workbook, tmp_path, ["2026-09-01", "2026-10-01"])
-    existing = kba_registrations.records_to_frame(
+    existing = kba_registrations.records_to_extract(
         [kba_registrations.Fz28Record(pd.Timestamp("2026-09-01"), 900, 300, "fz28_2026_09.xlsx")]
     )
 
@@ -187,7 +192,7 @@ def test_update_extract_reuses_cached_workbooks_and_refresh_replaces_rows(
 
     # Without refresh: the cached workbook is used and nothing is downloaded.
     extract, _ = kba_registrations.update_kba_extract(
-        kba_registrations.records_to_frame([]), cache, server.client(), delay=0
+        kba_registrations.records_to_extract([]), cache, server.client(), delay=0
     )
     assert server.downloads == []
     assert extract["bev_registrations"].tolist() == [100]
@@ -204,7 +209,7 @@ def test_download_rejects_responses_that_are_not_workbooks(
     tmp_path: Path, make_fz28_workbook: Fz28Factory
 ) -> None:
     """An HTML page (e.g. from a blocking proxy) instead of a workbook raises a download error."""
-    server = FakeKbaServer(make_fz28_workbook, tmp_path, ["2026-10-01"], workbook=False)
+    server = FakeKbaServer(make_fz28_workbook, tmp_path, ["2026-10-01"], serve_workbooks=False)
 
     with pytest.raises(kba_registrations.KbaDownloadError, match="not an Excel workbook"):
         kba_registrations.download_fz28(pd.Timestamp("2026-10-01"), tmp_path, server.client())
@@ -212,7 +217,7 @@ def test_download_rejects_responses_that_are_not_workbooks(
 
 def test_extract_round_trips_through_csv(tmp_path: Path) -> None:
     """Saving and loading the extract gives the same table; a missing file loads as empty."""
-    extract = kba_registrations.records_to_frame(
+    extract = kba_registrations.records_to_extract(
         [
             kba_registrations.Fz28Record(
                 pd.Timestamp("2021-01-01"), 169754, 16315, "fz28_2021_01.xlsx"
@@ -230,14 +235,16 @@ def test_extract_round_trips_through_csv(tmp_path: Path) -> None:
 @pytest.mark.online
 def test_real_kba_workbook_reproduces_the_thesis_value(tmp_path: Path) -> None:
     """The real FZ28 workbook for 2022-09 gives the thesis value of 19.74 % (needs network)."""
-    with kba_registrations.make_client() as client:
+    with kba_registrations.make_kba_http_client() as client:
         path = kba_registrations.download_fz28(pd.Timestamp("2022-09-01"), tmp_path, client)
 
     assert kba_registrations.parse_fz28(path).bev_share_pct == 19.74
 
 
-def test_workbook_bytes_are_valid_excel(tmp_path: Path, make_fz28_workbook: Fz28Factory) -> None:
+def test_fake_server_workbooks_are_valid_excel(
+    tmp_path: Path, make_fz28_workbook: Fz28Factory
+) -> None:
     """The fake server's workbooks are real Excel files with a cover sheet and "FZ 28.1"."""
-    content = _workbook_bytes(make_fz28_workbook, tmp_path, pd.Timestamp("2026-10-01"))
+    content = _fz28_workbook_bytes(make_fz28_workbook, tmp_path, pd.Timestamp("2026-10-01"))
 
     assert pd.ExcelFile(io.BytesIO(content)).sheet_names == ["Deckblatt", "FZ 28.1"]

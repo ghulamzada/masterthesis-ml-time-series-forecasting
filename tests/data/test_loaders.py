@@ -15,7 +15,7 @@ from bev_ml_forecast.data.loaders import (
 )
 
 
-def test_thesis_univariate_series() -> None:
+def test_load_thesis_univariate_returns_the_69_published_months() -> None:
     """The thesis' univariate data: 69 months, from 0.55 % (2017-01) to 19.74 % (2022-09)."""
     series = load_thesis_univariate()
 

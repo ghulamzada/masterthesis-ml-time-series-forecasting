@@ -7,7 +7,7 @@ import pytest
 
 from bev_ml_forecast.data.eafo_registrations import (
     compute_bev_shares,
-    eafo_counts_from_frames,
+    eafo_counts_from_sheets,
     load_eafo_counts,
 )
 from bev_ml_forecast.project_paths import get_paths
@@ -36,7 +36,7 @@ def test_counts_reproduce_the_thesis_multivariate_dataset_exactly() -> None:
     assert (shares.to_numpy() == thesis.to_numpy()).all()
 
 
-def test_counts_from_frames_keeps_bev_only_and_drops_zero_padded_months() -> None:
+def test_counts_from_sheets_keeps_bev_only_and_drops_zero_padded_months() -> None:
     """Only BEV rows are summed per country, and the zero-padded March column is dropped."""
     # Two countries; Austria has two BEV models and one PHEV model; March is EAFO's zero padding.
     months = ["31-1-2020", "29-2-2020", "31-3-2020"]
@@ -54,7 +54,7 @@ def test_counts_from_frames_keeps_bev_only_and_drops_zero_padded_months() -> Non
         columns=["Country", "Category", *months],
     )
 
-    counts = eafo_counts_from_frames(bev_frame, total_frame)
+    counts = eafo_counts_from_sheets(bev_frame, total_frame)
 
     # January and February remain; Austria's BEV counts are 10 + 5 and 20 + 5 (no PHEV).
     assert counts["month"].unique().tolist() == list(pd.to_datetime(["2020-01-01", "2020-02-01"]))

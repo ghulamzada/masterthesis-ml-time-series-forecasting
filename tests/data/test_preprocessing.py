@@ -14,8 +14,8 @@ from bev_ml_forecast.data.loaders import (
 from bev_ml_forecast.data.preprocessing import (
     apply_thesis_outlier_fixes,
     replace_with_neighbour_mean,
-    select_countries_by_mean,
-    split_last,
+    select_countries_above_mean_share,
+    split_train_test,
     thesis_train_size,
 )
 
@@ -43,7 +43,7 @@ def test_country_selection_reproduces_the_21_thesis_countries() -> None:
     """A 3 % threshold on the full sample keeps exactly the thesis' 21 countries, in order."""
     fixed = apply_thesis_outlier_fixes(load_thesis_multivariate())
 
-    assert select_countries_by_mean(fixed, threshold=3.0) == THESIS_COUNTRIES
+    assert select_countries_above_mean_share(fixed, threshold=3.0) == THESIS_COUNTRIES
 
 
 def test_country_selection_can_ignore_data_after_a_cutoff() -> None:
@@ -54,8 +54,8 @@ def test_country_selection_can_ignore_data_after_a_cutoff() -> None:
         index=to_monthly_index(["2020-01-01", "2020-02-01", "2020-03-01"]),
     )
 
-    assert select_countries_by_mean(frame, 3.0) == ["A", "B"]
-    assert select_countries_by_mean(frame, 3.0, until="2020-02-01") == ["B"]
+    assert select_countries_above_mean_share(frame, 3.0) == ["A", "B"]
+    assert select_countries_above_mean_share(frame, 3.0, until="2020-02-01") == ["B"]
 
 
 def test_replace_with_neighbour_mean_needs_both_neighbours() -> None:
@@ -75,7 +75,7 @@ def test_thesis_split_fractions_equal_a_six_month_holdout() -> None:
     assert thesis_train_size(len(univariate), 0.92) == len(univariate) - 6 == 63
     assert thesis_train_size(len(multivariate), 0.80) == len(multivariate) - 6 == 23
     # The univariate test period starts in 2022-04.
-    train, test = split_last(univariate, horizon=6)
+    train, test = split_train_test(univariate, horizon=6)
     assert (train.index[-1], test.index[0]) == (
         pd.Timestamp("2022-03-01"),
         pd.Timestamp("2022-04-01"),
@@ -90,4 +90,4 @@ def test_split_last_rejects_invalid_horizons(horizon: int) -> None:
         horizon: An invalid test-set size.
     """
     with pytest.raises(ValueError, match="horizon"):
-        split_last(load_thesis_univariate(), horizon)
+        split_train_test(load_thesis_univariate(), horizon)

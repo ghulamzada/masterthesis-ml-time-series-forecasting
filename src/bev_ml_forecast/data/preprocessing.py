@@ -100,7 +100,7 @@ def apply_thesis_outlier_fixes(frame: pd.DataFrame) -> pd.DataFrame:
     return frame
 
 
-def select_countries_by_mean(
+def select_countries_above_mean_share(
     frame: pd.DataFrame, threshold: float = 3.0, *, until: str | pd.Timestamp | None = None
 ) -> list[str]:
     """Select the countries whose mean BEV share is above a threshold.
@@ -124,7 +124,7 @@ def select_countries_by_mean(
     return [str(column) for column in frame.columns if means[column] > threshold]
 
 
-def split_last[T: (pd.Series, pd.DataFrame)](data: T, horizon: int) -> tuple[T, T]:
+def split_train_test[T: (pd.Series, pd.DataFrame)](data: T, horizon: int) -> tuple[T, T]:
     """Split off the last ``horizon`` observations as the test set.
 
     Args:
@@ -138,7 +138,7 @@ def split_last[T: (pd.Series, pd.DataFrame)](data: T, horizon: int) -> tuple[T, 
         ValueError: If ``horizon`` does not leave at least one observation in both parts.
 
     Example:
-        >>> train, test = split_last(pd.Series(range(10)), horizon=3)
+        >>> train, test = split_train_test(pd.Series(range(10)), horizon=3)
         >>> train.tolist(), test.tolist()
         ([0, 1, 2, 3, 4, 5, 6], [7, 8, 9])
     """
