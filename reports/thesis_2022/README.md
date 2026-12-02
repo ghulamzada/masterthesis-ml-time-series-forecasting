@@ -12,6 +12,32 @@ test errors, the train/test windows and the final hyperparameters of each model.
 | SARIMAX(4,0,1)(0,0,3)₁₂, Germany + 20 countries | 2.253 | 2022-06 – 2022-11 |
 | DeepAR, 21 countries (RMSE for Germany) | 1.476 | 2022-06 – 2022-11 |
 
+## Hyperparameter optimization (as reported in the thesis)
+
+The thesis compared three ways of choosing the hyperparameters (section 4.4). Runtimes, from
+Table 13 of the thesis:
+
+| HPO method | SARIMA (univariate) | DeepAR (univariate) | SARIMAX (multivariate) | DeepAR (multivariate) |
+|---|---|---|---|---|
+| Auto-ARIMA (pmdarima) | < 2 min | – | < 2 min | – |
+| Grid search | 69 h | 253.5 h | 10 h | 99 h |
+| Optuna (TPE sampler, 100 trials) | 3 min | 6.7 h | 5 min | 3.8 h |
+
+Best test RMSE in percentage points per method, from Table 14 of the thesis. **Bold** values
+belong to the final models:
+
+| HPO method | SARIMA | SARIMAX | DeepAR (univariate) | DeepAR (multivariate) |
+|---|---|---|---|---|
+| Grid search | **0.88** | **2.25** | 0.66 | 0.80 |
+| Optuna | 1.29¹ | 2.27 | **1.29** | **1.48** |
+
+The DeepAR grid searches covered only a restricted set of parameter values. Retrained with their
+best settings, the DeepAR models forecast worse than the Optuna models, so the thesis used the
+Optuna hyperparameters for DeepAR.
+
+¹ The best trial of the exported study [`sarima_univariate/optuna_summary.json`](sarima_univariate/optuna_summary.json)
+has a test RMSE of 1.261.
+
 ## Files per model
 
 | File | Content |

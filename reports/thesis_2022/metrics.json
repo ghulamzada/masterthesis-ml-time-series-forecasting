@@ -48,7 +48,7 @@
         "2022-09-01"
       ],
       "final_model": {
-        "backend": "gluonts 0.8 / mxnet 1.5",
+        "backend": "gluonts 0.10.7 / mxnet",
         "cell_type": "lstm",
         "num_layers": 7,
         "num_cells": 50,
@@ -125,7 +125,7 @@
         "2022-05-01"
       ],
       "final_model": {
-        "backend": "gluonts 0.8 / mxnet 1.5",
+        "backend": "gluonts 0.10.7 / mxnet",
         "cell_type": "lstm",
         "use_feat_static_cat": true,
         "cardinality": [

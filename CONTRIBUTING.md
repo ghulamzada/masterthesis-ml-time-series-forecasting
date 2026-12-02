@@ -49,8 +49,9 @@
 ## Conventions
 
 - Library code lives in `src/bev_forecast/`. Tests mirror that structure under `tests/`.
-- Thesis artefacts are frozen. Never modify `notebooks/archive/`, `data/raw/thesis/` or
-  `reports/thesis_2022/`.
+- Thesis artefacts are frozen: never modify the original notebooks, datasets and result files in
+  `notebooks/archive/`, `data/raw/thesis/` and `reports/thesis_2022/`. Only the documentation
+  next to them (`README.md`, `metrics.json`) may be corrected.
 - Never commit credentials. gitleaks runs as a pre-commit hook and in CI.
 - Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/)
   (`feat:`, `fix:`, `docs:`, `build:`, `ci:`, `chore:`, …).

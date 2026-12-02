@@ -10,7 +10,7 @@ rounded to two decimals.
 | Path | Content | Coverage | Source |
 |---|---|---|---|
 | `raw/thesis/Univariate_BEV_PKW_Dataset.csv` | BEV share of new passenger-car registrations in Germany (column `Batterieelektrisch`), exactly as used in the thesis | 2017-01 – 2022-09 (69 months) | Kraftfahrt-Bundesamt (KBA); values match the KBA statistics FZ10/FZ28 |
-| `raw/thesis/01_Multivariate_BEV_PKW_Dataset.csv` | BEV share of new M1 registrations in 33 European countries, exactly as used in the thesis | 2020-01 – 2022-05 (29 months) | EAFO, derived from `raw/eafo/` |
+| `raw/thesis/01_Multivariate_BEV_PKW_Dataset.csv` | BEV share of new M1 registrations in 33 European countries (EU-27 plus Iceland, Liechtenstein, Norway, Switzerland, Turkey and the United Kingdom), exactly as used in the thesis | 2020-01 – 2022-05 (29 months) | EAFO, derived from `raw/eafo/` |
 | `raw/eafo/eafo_m1_registrations.csv` | Monthly BEV and total M1 registrations per country (long format: `month, country, bev_registrations, total_registrations`) | 2020-01 – 2022-05, 33 countries | EAFO Excel exports, reduced with `bev_forecast.data.eafo` |
 | `raw/kba/kba_fz28_passenger_cars.csv` | New passenger-car registrations per month, in total and battery-electric (`month, total_registrations, bev_registrations, source_file`) | 2021-01 – latest (2026-10) | KBA statistic **FZ28**, sheet `FZ 28.1`, row "Personenkraftwagen" |
 | `processed/germany_bev_share_monthly.csv` | **Germany's BEV share, 2017 to today** (`month, bev_share_pct, bev_registrations, total_registrations, source`): KBA FZ28 wherever available, the thesis dataset elsewhere | 2017-01 – latest (118 months) | built from the two files above |
@@ -20,6 +20,17 @@ The shares in `01_Multivariate_BEV_PKW_Dataset.csv` are reproduced **exactly** f
 `eafo_m1_registrations.csv` by `bev_forecast.data.eafo.compute_bev_shares`. The KBA FZ28 shares
 equal the thesis dataset in **all 21 overlapping months** (2021-01 – 2022-09). Building the
 processed series fails if any overlapping month disagrees.
+
+## Use in the thesis
+
+- **Univariate (Germany):** the last 6 months (2022-04 – 2022-09) are the test set; the 63 months
+  before them (2017-01 – 2022-03) are the training set.
+- **Multivariate (Europe):** Ireland's value for 2021-12 is replaced by the mean of its
+  neighbouring months (see below). The 21 countries whose mean share is above 3 % (the rounded
+  minimum of Germany's series) are kept: Germany as the target, plus 20 other countries. The last
+  6 months (2021-12 – 2022-05) are the test set; the 23 months before them are the training set.
+
+These steps are implemented in `bev_forecast.data.preprocessing`.
 
 ## Updating and checking the data
 

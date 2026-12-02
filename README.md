@@ -1,5 +1,17 @@
-# Machine Learning based Forecasting of the Electric Mobility Uptake in Germany
-## Time Series Analysis with SARIMA(X) and DeepAR Models
+# Machine-Learning-Based Forecasting of the Electric Mobility Uptake in Germany
+
+**Time series analysis of the battery-electric share of new passenger-car registrations with
+SARIMA(X) and DeepAR**
+
+[![CI](https://github.com/ghulamzada/masterthesis-time-series-analysis/actions/workflows/ci.yml/badge.svg)](https://github.com/ghulamzada/masterthesis-time-series-analysis/actions/workflows/ci.yml)
+[![Python 3.12 | 3.13](https://img.shields.io/badge/python-3.12%20%7C%203.13-blue)](pyproject.toml)
+[![uv](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json)](https://github.com/astral-sh/uv)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+
+This repository contains the code and data of my master's thesis *"Machine-Learning-basiertes
+Forecasting des Elektromobilitätshochlaufs in Deutschland"* (Technische Hochschule Brandenburg,
+2022). The goal is to forecast the market share of battery-electric vehicles (BEV) in new
+passenger-car registrations in Germany for the next six months.
 
 > [!NOTE]
 > This repository is being modernized into a reproducible, uv-managed Python package
@@ -7,9 +19,103 @@
 > unchanged in [`notebooks/archive/thesis_2022/`](notebooks/archive/thesis_2022/) and under the
 > git tag `thesis-2022`.
 
-This repository is created for my master thesis and is intended to be available for everyone. Univariate and Multivariate Time Series Analysis with SARIMA(X) and DeepAR are implemented to achieve best possible result for my master thesis.
+## Contents
 
-The ultimate goal is to forecast the future 6 months of market share of new registration for BEV-PKW in Germany (electrical passenger cars, data source: https://www.kba.de/DE/Statistik/Fahrzeuge/Neuzulassungen/MonatlicheNeuzulassungen/monatl_neuzulassungen_node.html).
+- [About the thesis](#about-the-thesis)
+- [Data](#data)
+- [Methods](#methods)
+- [Results of the thesis](#results-of-the-thesis)
+- [Getting started](#getting-started)
+- [Repository structure](#repository-structure)
+- [Citation](#citation)
+- [Acknowledgements](#acknowledgements)
+- [License](#license)
+
+## About the thesis
+
+| | |
+|---|---|
+| **Title** (official, German) | Machine-Learning-basiertes Forecasting des Elektromobilitätshochlaufs in Deutschland |
+| **Title** (English) | Machine-Learning-Based Forecasting of the Electric Mobility Uptake in Germany |
+| **Author** | Taj Mohammad Ghulam Zada |
+| **Degree** | Master of Science (M.Sc.) in Business Informatics (Wirtschaftsinformatik) |
+| **University** | Technische Hochschule Brandenburg (Brandenburg University of Applied Sciences), Department of Business and Management (Fachbereich Wirtschaft) |
+| **Supervisor** | Prof. Dr. Olga Levina |
+| **Second examiner** | Dr.-Ing. Alexander Wanitschke |
+| **Submitted** | 6 December 2022 |
+| **Language** | German, with an English abstract |
+
+### Abstract
+
+*From the thesis, lightly edited.* Forecasting is an important decision-making tool for
+businesses, organizations and governments. A forecast of the market share of new BEV
+registrations in Germany helps to evaluate strategic, future-oriented decisions, such as the
+climate targets set by the federal government. The thesis forecasts this market share with two
+machine-learning models: SARIMA(X) and DeepAR. Because the input datasets differ, four univariate
+and multivariate models were trained and compared by their RMSE on the last six months of the
+data.
+
+The comparison shows that SARIMAX needs the exogenous variables to forecast the multivariate
+dataset, whereas DeepAR does not need any exogenous variables. If the dataset contains at least
+300 observations, DeepAR is much more advantageous than SARIMA(X). DeepAR supports both univariate
+and multivariate datasets and trains one global model that forecasts every series, which
+SARIMA(X) cannot do.
+
+**Keywords:** forecasting, time series analysis, SARIMA(X), DeepAR, hyperparameter optimization,
+battery electric vehicles (BEV), electric mobility
+
+### Research questions
+
+1. What can machine learning offer for forecasting the ramp-up of electric mobility?
+2. Which trade-offs have to be weighed when selecting and designing a forecasting model?
+3. How can the most promising model be trained and its hyperparameters tuned to achieve the best
+   possible forecast quality?
+
+## Data
+
+| Dataset | Content | Period | Source |
+|---|---|---|---|
+| Univariate | Monthly BEV share of new passenger-car registrations in Germany | 2017-01 – 2022-09 (69 months) | [Kraftfahrt-Bundesamt (KBA)](https://www.kba.de/DE/Statistik/Fahrzeuge/Neuzulassungen/MonatlicheNeuzulassungen/monatl_neuzulassungen_node.html) |
+| Multivariate | Monthly BEV share of new passenger-car (M1) registrations in 33 European countries, of which 21 were used | 2020-01 – 2022-05 (29 months) | [European Alternative Fuels Observatory (EAFO)](https://alternative-fuels-observatory.ec.europa.eu/) |
+
+Both datasets are stored in [`data/raw/thesis/`](data/raw/thesis/) exactly as used in the thesis.
+The package also extends Germany's series to the latest published month (currently 2026-10) with
+the official KBA statistic FZ28. Sources, licences, preprocessing and known data issues are
+described in [`data/README.md`](data/README.md).
+
+## Methods
+
+- **Models:** SARIMA and SARIMAX ([statsmodels](https://www.statsmodels.org/)), and DeepAR, an
+  autoregressive recurrent neural network ([GluonTS](https://ts.gluon.ai/)).
+- **Exploratory analysis:** stationarity test (ADF), ACF and PACF plots and a multiplicative ETS
+  decomposition.
+- **Hyperparameter optimization:** Auto-ARIMA ([pmdarima](https://alkaline-ml.com/pmdarima/)),
+  grid search and [Optuna](https://optuna.org/) (TPE sampler, 100 trials).
+- **Evaluation:** RMSE on the last six months of each dataset, which equals the forecast horizon.
+
+## Results of the thesis
+
+Test RMSE on the last six months, in percentage points (**bold**: best model per dataset):
+
+| Model | Data | Hyperparameters chosen by | Test RMSE |
+|---|---|---|---|
+| SARIMA(3,2,1)(1,0,0)₁₂ | Germany | grid search | **0.88** |
+| DeepAR | Germany | Optuna | 1.29 |
+| SARIMAX(4,0,1)(0,0,3)₁₂ with 20 countries as exogenous variables | 21 countries | grid search | 2.25 |
+| DeepAR, one global model | 21 countries | Optuna | **1.48** |
+
+- **Univariate:** SARIMA beat DeepAR by 0.41 percentage points.
+- **Multivariate:** DeepAR beat SARIMAX by 0.77 percentage points. Unlike SARIMAX, it needs no
+  future values of the other countries to produce a forecast.
+- **Hyperparameter search:** Optuna needed between 3 minutes and 6.7 hours, the grid searches
+  between 10 and 253.5 hours.
+- **Outlook:** the thesis suggests comparing further models, such as Prophet and RNN-based models,
+  and deploying the models in the cloud with regular retraining on new data.
+
+The published forecasts, the complete grid-search and Optuna results and the final
+hyperparameters are in [`reports/thesis_2022/`](reports/thesis_2022/). The errors were measured on
+the same six months that were used to choose the hyperparameters, so they are optimistic. The
+modernized code separates tuning from testing.
 
 ## Getting started
 
@@ -22,10 +128,54 @@ uv run bev-forecast data update  # fetch the latest KBA statistics (Germany, 201
 uv run pytest                    # test suite
 ```
 
-The datasets and their sources are described in [`data/README.md`](data/README.md).
+The development setup and the coding conventions are described in
+[`CONTRIBUTING.md`](CONTRIBUTING.md).
 
-Please feel free to share this repo. I am more than happy to receive your feedback.
+## Repository structure
 
+```text
+├── .github/workflows/     CI: lint, type check, tests and secret scan
+├── data/                  datasets (raw: thesis, EAFO, KBA; processed), see data/README.md
+├── notebooks/archive/     the original thesis notebooks (frozen)
+├── reports/thesis_2022/   thesis results: forecasts, grid searches, Optuna trials, metrics.json
+├── scripts/               one-off helper scripts
+├── src/bev_forecast/      the Python package: command-line interface and data pipeline
+├── tests/                 pytest test suite
+├── CITATION.cff           citation metadata
+├── CONTRIBUTING.md        development setup and conventions
+└── pyproject.toml         project metadata and tool configuration (uv, ruff, mypy, pytest)
+```
+
+## Citation
+
+If you use this code or its results, please cite the thesis. GitHub's "Cite this repository"
+button uses [`CITATION.cff`](CITATION.cff).
+
+```bibtex
+@mastersthesis{ghulamzada2022forecasting,
+  author = {Ghulam Zada, Taj Mohammad},
+  title  = {Machine-Learning-basiertes Forecasting des Elektromobilit{\"a}tshochlaufs in Deutschland},
+  school = {Technische Hochschule Brandenburg},
+  type   = {Master's thesis},
+  year   = {2022},
+  month  = dec,
+  url    = {https://github.com/ghulamzada/masterthesis-time-series-analysis}
+}
+```
+
+## Acknowledgements
+
+The thesis was supervised by Prof. Dr. Olga Levina and Dr.-Ing. Alexander Wanitschke. It was
+written as part of the activities of the "Daten und Analysen" (data and analytics) team of
+NOW GmbH. The data is provided by the Kraftfahrt-Bundesamt (KBA) and the European Alternative
+Fuels Observatory (EAFO).
+
+## License
+
+The code is licensed under the [MIT License](LICENSE). The datasets keep the licences of their
+sources; see [`data/README.md`](data/README.md#licences-and-attribution).
+
+Please feel free to share this repository. I am happy to receive your feedback.
 
 Yours,
 

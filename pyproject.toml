@@ -1,13 +1,16 @@
 [project]
 name = "bev-forecast"
 version = "2.0.0.dev0"
-description = "Forecasting the market share of battery-electric passenger cars (BEV) in Germany with SARIMA(X), DeepAR and modern baselines - modernized master thesis code."
+description = "Forecasting the market share of battery-electric passenger cars (BEV) in Germany with SARIMA(X), DeepAR and modern baselines - modernized code of a master's thesis (TH Brandenburg, 2022)."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "Taj Mohammad Ghulam Zada" }]
 requires-python = ">=3.12,<3.14"
-keywords = ["time-series", "forecasting", "electric-vehicles", "sarima", "deepar", "gluonts", "kba"]
+keywords = [
+    "time-series", "forecasting", "electric-vehicles", "electric-mobility", "bev", "sarima",
+    "sarimax", "deepar", "gluonts", "optuna", "hyperparameter-optimization", "kba",
+]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Science/Research",
@@ -38,6 +41,7 @@ dependencies = [
 
 [project.urls]
 Repository = "https://github.com/ghulamzada/masterthesis-time-series-analysis"
+Issues = "https://github.com/ghulamzada/masterthesis-time-series-analysis/issues"
 
 [project.scripts]
 bev-forecast = "bev_forecast.cli:app"
