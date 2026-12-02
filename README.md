@@ -141,7 +141,7 @@ The development setup and the coding conventions are described in
 ├── notebooks/archive/     the original thesis notebooks (frozen)
 ├── reports/thesis_2022/   thesis results: forecasts, grid searches, Optuna trials, metrics.json
 ├── scripts/               one-off helper scripts
-├── src/bev_ml_forecast/   the Python package: command-line interface and data pipeline
+├── src/bev_ml_forecast/   the Python package: command-line interface, data pipeline, models, evaluation
 ├── tests/                 pytest test suite
 ├── CITATION.cff           citation metadata
 ├── CONTRIBUTING.md        development setup and conventions
