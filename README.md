@@ -7,9 +7,9 @@
 > unchanged in [`notebooks/archive/thesis_2022/`](notebooks/archive/thesis_2022/) and under the
 > git tag `thesis-2022`.
 
-This repository is created for my master thesis and is intended to be available for everyone. Univariate and Multivariate Time Series Analysis with SARIMA(X) and DeepAR are implemented to achieve best possible result for my master thesis. 
+This repository is created for my master thesis and is intended to be available for everyone. Univariate and Multivariate Time Series Analysis with SARIMA(X) and DeepAR are implemented to achieve best possible result for my master thesis.
 
-The ultimate goal is to forecast the future 6 months of market share of new registration for BEV-PKW in Germany (electrical passenger cars, data source: https://www.kba.de/DE/Statistik/Fahrzeuge/Neuzulassungen/MonatlicheNeuzulassungen/monatl_neuzulassungen_node.html). 
+The ultimate goal is to forecast the future 6 months of market share of new registration for BEV-PKW in Germany (electrical passenger cars, data source: https://www.kba.de/DE/Statistik/Fahrzeuge/Neuzulassungen/MonatlicheNeuzulassungen/monatl_neuzulassungen_node.html).
 
 ## Getting started
 
