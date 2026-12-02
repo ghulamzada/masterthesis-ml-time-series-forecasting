@@ -93,10 +93,23 @@ extend-exclude = ["notebooks/archive"]
 
 [tool.ruff.lint]
 select = [
-    "E", "W", "F", "I", "N", "B", "UP", "SIM", "C4", "PT", "PTH", "NPY", "RUF",
-    # Google-style docstrings everywhere (pydocstyle), including documented returns, yields and
-    # raised exceptions (pydoclint; preview rules, enabled one by one below).
-    "D", "DOC201", "DOC402", "DOC501",
+    "E",       # pycodestyle errors
+    "W",       # pycodestyle warnings
+    "F",       # pyflakes: unused imports/variables, undefined names
+    "I",       # import sorting
+    "N",       # PEP 8 naming
+    "B",       # bugbear: likely bugs
+    "UP",      # pyupgrade: modern Python syntax
+    "SIM",     # simplifications
+    "C4",      # better comprehensions
+    "PT",      # pytest style
+    "PTH",     # pathlib instead of os.path
+    "NPY",     # NumPy deprecations
+    "RUF",     # ruff's own rules
+    "D",       # pydocstyle: Google-style docstrings
+    "DOC201",  # pydoclint (preview): returns are documented
+    "DOC402",  # pydoclint (preview): yields are documented
+    "DOC501",  # pydoclint (preview): raised exceptions are documented
 ]
 ignore = ["E501"]  # line length is handled by the formatter
 # Preview is needed only for the pydoclint rules; explicit-preview-rules keeps all others stable.
@@ -105,6 +118,10 @@ explicit-preview-rules = true
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"
+
+[tool.ruff.lint.pydoclint]
+# Private helpers and tests may use a one-line summary without Returns/Raises sections.
+ignore-one-line-docstrings = true
 
 [tool.ruff.lint.isort]
 known-first-party = ["bev_ml_forecast"]
