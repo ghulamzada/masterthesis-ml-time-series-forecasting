@@ -2,7 +2,7 @@
 
 All paths are derived from a single project root (see :func:`project_root`). The package therefore
 works from any working directory inside the repository, and the tests can point it at a temporary
-copy of the project with the ``BEV_FORECAST_ROOT`` environment variable.
+copy of the project with the ``BEV_ML_FORECAST_ROOT`` environment variable.
 """
 
 from __future__ import annotations
@@ -11,17 +11,17 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
-ROOT_ENV_VAR = "BEV_FORECAST_ROOT"
+ROOT_ENV_VAR = "BEV_ML_FORECAST_ROOT"
 # Text that identifies this project's pyproject.toml (and no other project's).
-_PROJECT_MARKER = 'name = "bev-forecast"'
+_PROJECT_MARKER = 'name = "bev-ml-forecast"'
 
 
 def _is_project_root(path: Path) -> bool:
     """Check whether a directory is the root of this project.
 
     A directory is the project root if it contains a ``pyproject.toml`` that declares the
-    ``bev-forecast`` project. Checking the project name, and not only that the file exists, avoids
-    mistaking another Python project further up the directory tree for this one.
+    ``bev-ml-forecast`` project. Checking the project name, and not only that the file exists,
+    avoids mistaking another Python project further up the directory tree for this one.
 
     Args:
         path: Directory to check.
@@ -39,7 +39,7 @@ def project_root() -> Path:
 
     The root is resolved in this order:
 
-    1. the ``BEV_FORECAST_ROOT`` environment variable, if it is set;
+    1. the ``BEV_ML_FORECAST_ROOT`` environment variable, if it is set;
     2. the nearest directory containing this project's ``pyproject.toml``, starting at the working
        directory and walking up;
     3. the source checkout this module lives in, walking up from this file.

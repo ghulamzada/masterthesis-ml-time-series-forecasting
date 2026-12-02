@@ -11,15 +11,16 @@ rounded to two decimals.
 |---|---|---|---|
 | `raw/thesis/Univariate_BEV_PKW_Dataset.csv` | BEV share of new passenger-car registrations in Germany (column `Batterieelektrisch`), exactly as used in the thesis | 2017-01 – 2022-09 (69 months) | Kraftfahrt-Bundesamt (KBA); values match the KBA statistics FZ10/FZ28 |
 | `raw/thesis/01_Multivariate_BEV_PKW_Dataset.csv` | BEV share of new M1 registrations in 33 European countries (EU-27 plus Iceland, Liechtenstein, Norway, Switzerland, Turkey and the United Kingdom), exactly as used in the thesis | 2020-01 – 2022-05 (29 months) | EAFO, derived from `raw/eafo/` |
-| `raw/eafo/eafo_m1_registrations.csv` | Monthly BEV and total M1 registrations per country (long format: `month, country, bev_registrations, total_registrations`) | 2020-01 – 2022-05, 33 countries | EAFO Excel exports, reduced with `bev_forecast.data.eafo` |
-| `raw/kba/kba_fz28_passenger_cars.csv` | New passenger-car registrations per month, in total and battery-electric (`month, total_registrations, bev_registrations, source_file`) | 2021-01 – latest (2026-10) | KBA statistic **FZ28**, sheet `FZ 28.1`, row "Personenkraftwagen" |
+| `raw/eafo/eafo_passenger_car_registrations.csv` | Monthly BEV and total M1 registrations per country (long format: `month, country, bev_registrations, total_registrations`) | 2020-01 – 2022-05, 33 countries | EAFO Excel exports, reduced with `bev_ml_forecast.data.eafo_registrations` |
+| `raw/kba/kba_passenger_car_registrations.csv` | New passenger-car registrations per month, in total and battery-electric (`month, total_registrations, bev_registrations, source_file`) | 2021-01 – latest (2026-10) | KBA statistic **FZ28**, sheet `FZ 28.1`, row "Personenkraftwagen" |
 | `processed/germany_bev_share_monthly.csv` | **Germany's BEV share, 2017 to today** (`month, bev_share_pct, bev_registrations, total_registrations, source`): KBA FZ28 wherever available, the thesis dataset elsewhere | 2017-01 – latest (118 months) | built from the two files above |
 | `external/` | Download cache for source workbooks (git-ignored) | | |
 
 The shares in `01_Multivariate_BEV_PKW_Dataset.csv` are reproduced **exactly** from
-`eafo_m1_registrations.csv` by `bev_forecast.data.eafo.compute_bev_shares`. The KBA FZ28 shares
-equal the thesis dataset in **all 21 overlapping months** (2021-01 – 2022-09). Building the
-processed series fails if any overlapping month disagrees.
+`eafo_passenger_car_registrations.csv` by
+`bev_ml_forecast.data.eafo_registrations.compute_bev_shares`. The KBA FZ28 shares equal the
+thesis dataset in **all 21 overlapping months** (2021-01 – 2022-09). Building the processed series
+fails if any overlapping month disagrees.
 
 ## Use in the thesis
 
@@ -30,14 +31,14 @@ processed series fails if any overlapping month disagrees.
   minimum of Germany's series) are kept: Germany as the target, plus 20 other countries. The last
   6 months (2021-12 – 2022-05) are the test set; the 23 months before them are the training set.
 
-These steps are implemented in `bev_forecast.data.preprocessing`.
+These steps are implemented in `bev_ml_forecast.data.preprocessing`.
 
 ## Updating and checking the data
 
 ```bash
-uv run bev-forecast data update      # download new FZ28 workbooks and rebuild data/processed/
-uv run bev-forecast data build       # rebuild data/processed/ from data/raw/ (offline)
-uv run bev-forecast data validate    # run all consistency checks
+uv run bev-ml-forecast data update      # download new FZ28 workbooks and rebuild data/processed/
+uv run bev-ml-forecast data build       # rebuild data/processed/ from data/raw/ (offline)
+uv run bev-ml-forecast data validate    # run all consistency checks
 ```
 
 The KBA publishes each month's FZ28 workbook around the middle of the following month. `data update`
@@ -46,10 +47,10 @@ month, which picks up corrections. If the KBA website cannot be reached:
 1. Download the workbooks manually from the
    [FZ28 product page](https://www.kba.de/DE/Statistik/Produktkatalog/produkte/Fahrzeuge/fz28/fz28_gentab.html).
 2. Place them in `data/external/kba/`.
-3. Run `uv run bev-forecast data update --offline`.
+3. Run `uv run bev-ml-forecast data update --offline`.
 
 The EAFO counts can be rebuilt from new EAFO exports with
-`uv run bev-forecast data build-eafo "<Road - Registrations Data.xlsx>" "<Road - Registrations_total.xlsx>"`.
+`uv run bev-ml-forecast data build-eafo "<Road - Registrations Data.xlsx>" "<Road - Registrations_total.xlsx>"`.
 
 ## Known data issues
 

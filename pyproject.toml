@@ -1,15 +1,16 @@
 [project]
-name = "bev-forecast"
+name = "bev-ml-forecast"
 version = "2.0.0.dev0"
-description = "Forecasting the market share of battery-electric passenger cars (BEV) in Germany with SARIMA(X), DeepAR and modern baselines - modernized code of a master's thesis (TH Brandenburg, 2022)."
+description = "Machine-learning-based time series forecasting of the battery-electric (BEV) share of new passenger-car registrations in Germany with SARIMA(X), DeepAR and modern baselines - modernized code of a master's thesis (Technische Hochschule Brandenburg, 2022)."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "Taj Mohammad Ghulam Zada" }]
 requires-python = ">=3.12,<3.14"
 keywords = [
-    "time-series", "forecasting", "electric-vehicles", "electric-mobility", "bev", "sarima",
-    "sarimax", "deepar", "gluonts", "optuna", "hyperparameter-optimization", "kba",
+    "machine-learning", "deep-learning", "time-series", "time-series-forecasting", "forecasting",
+    "electric-vehicles", "electric-mobility", "bev", "sarima", "sarimax", "deepar", "gluonts",
+    "optuna", "hyperparameter-optimization", "kba",
 ]
 classifiers = [
     "Development Status :: 4 - Beta",
@@ -17,6 +18,7 @@ classifiers = [
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
     "Topic :: Scientific/Engineering :: Information Analysis",
 ]
 dependencies = [
@@ -40,11 +42,11 @@ dependencies = [
 ]
 
 [project.urls]
-Repository = "https://github.com/ghulamzada/masterthesis-time-series-analysis"
-Issues = "https://github.com/ghulamzada/masterthesis-time-series-analysis/issues"
+Repository = "https://github.com/ghulamzada/masterthesis-ml-time-series-forecasting"
+Issues = "https://github.com/ghulamzada/masterthesis-ml-time-series-forecasting/issues"
 
 [project.scripts]
-bev-forecast = "bev_forecast.cli:app"
+bev-ml-forecast = "bev_ml_forecast.cli:app"
 
 [project.optional-dependencies]
 foundation = [
@@ -105,7 +107,7 @@ explicit-preview-rules = true
 convention = "google"
 
 [tool.ruff.lint.isort]
-known-first-party = ["bev_forecast"]
+known-first-party = ["bev_ml_forecast"]
 
 [tool.ruff.format]
 docstring-code-format = true
@@ -147,7 +149,7 @@ markers = [
 ]
 
 [tool.coverage.run]
-source = ["bev_forecast"]
+source = ["bev_ml_forecast"]
 branch = true
 
 [tool.coverage.report]

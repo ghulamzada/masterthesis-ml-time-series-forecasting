@@ -1,20 +1,23 @@
 cff-version: 1.2.0
 message: "If you use this software or its results, please cite it as below."
-title: "bev-forecast: Machine-Learning-Based Forecasting of the Electric Mobility Uptake in Germany"
+title: "bev-ml-forecast: Machine-Learning-Based Forecasting of the Electric Mobility Uptake in Germany"
 abstract: >-
-  Time series analysis and forecasting of the market share of battery-electric passenger cars
-  (BEV) in new registrations in Germany with SARIMA(X), DeepAR and modern baselines.
-  Modernized, reproducible code of the master's thesis "Machine-Learning-basiertes Forecasting
-  des Elektromobilitätshochlaufs in Deutschland" (Technische Hochschule Brandenburg, 2022).
+  Machine-learning-based time series forecasting of the market share of battery-electric
+  passenger cars (BEV) in new registrations in Germany, with statistical models (SARIMA, SARIMAX),
+  deep learning (DeepAR) and modern baselines. Modernized, reproducible code of the master's
+  thesis "Machine-Learning-basiertes Forecasting des Elektromobilitätshochlaufs in Deutschland"
+  (Technische Hochschule Brandenburg, 2022).
 type: software
 authors:
   - family-names: "Ghulam Zada"
     given-names: "Taj Mohammad"
     alias: "ghulamzada"
 license: MIT
-repository-code: "https://github.com/ghulamzada/masterthesis-time-series-analysis"
+repository-code: "https://github.com/ghulamzada/masterthesis-ml-time-series-forecasting"
 keywords:
-  - forecasting
+  - machine learning
+  - deep learning
+  - time series forecasting
   - time series analysis
   - SARIMA
   - SARIMAX
@@ -39,7 +42,7 @@ preferred-citation:
   month: 12
   languages:
     - de
-  url: "https://github.com/ghulamzada/masterthesis-time-series-analysis"
+  url: "https://github.com/ghulamzada/masterthesis-ml-time-series-forecasting"
   abstract: >-
     Two machine learning models, SARIMA(X) and DeepAR, forecast the market share of new
     battery-electric passenger-car (BEV) registrations in Germany. Four univariate and

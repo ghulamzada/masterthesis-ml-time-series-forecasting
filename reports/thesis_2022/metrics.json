@@ -33,11 +33,11 @@
           "2022-10-01",
           "2023-03-01"
         ],
-        "file": "sarima_univariate/Prediction_germany_6Months_SARIMA_Model.csv"
+        "file": "sarima_univariate/forecast_6_months_germany.csv"
       }
     },
     "deepar_univariate": {
-      "notebook": "notebooks/archive/thesis_2022/01_DeepAR_Univariate_Time_Series_Analysis.ipynb",
+      "notebook": "notebooks/archive/thesis_2022/02_DeepAR_Univariate_Time_Series_Analysis.ipynb",
       "dataset": "data/raw/thesis/Univariate_BEV_PKW_Dataset.csv",
       "train": [
         "2017-01-01",
@@ -66,7 +66,7 @@
           "2022-10-01",
           "2023-03-01"
         ],
-        "file": "deepar_univariate/Prediction_6Months_DeepAR_Model.csv"
+        "file": "deepar_univariate/forecast_6_months_germany.csv"
       }
     },
     "sarimax_multivariate": {
@@ -107,7 +107,7 @@
           "2022-06-01",
           "2022-11-01"
         ],
-        "file": "sarimax_multivariate/Prediction_germany_6Months_SARIMAX_Model.csv"
+        "file": "sarimax_multivariate/forecast_6_months_germany.csv"
       }
     },
     "deepar_multivariate": {
@@ -148,8 +148,8 @@
           "2022-11-01"
         ],
         "files": [
-          "deepar_multivariate/Prediction_6Months_DeepAR_Model_Germany_Conf_Interval.csv",
-          "deepar_multivariate/Prediction_all_21_countries_Median.csv"
+          "deepar_multivariate/forecast_6_months_germany.csv",
+          "deepar_multivariate/forecast_6_months_21_countries_median.csv"
         ]
       }
     }

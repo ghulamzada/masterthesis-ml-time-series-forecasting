@@ -1,9 +1,9 @@
-"""Command-line interface ``bev-forecast``.
+"""Command-line interface ``bev-ml-forecast``.
 
 Commands:
 
-* ``bev-forecast version`` prints the package version.
-* ``bev-forecast data update|build|build-eafo|validate`` maintains the datasets in ``data/``.
+* ``bev-ml-forecast version`` prints the package version.
+* ``bev-ml-forecast data update|build|build-eafo|validate`` maintains the datasets in ``data/``.
 
 The CLI is built with Typer. Every command passes its ``--help`` text explicitly (``help=...``),
 so the Google-style docstrings below can document arguments without cluttering the help output.
@@ -18,9 +18,10 @@ from typing import Annotated
 import pandas as pd
 import typer
 
-from bev_forecast import __version__
-from bev_forecast.data import eafo, kba
-from bev_forecast.data.datasets import (
+from bev_ml_forecast import __version__
+from bev_ml_forecast.data import eafo_registrations, kba_registrations
+from bev_ml_forecast.data.germany_bev_share import build_germany_series, save_germany_series
+from bev_ml_forecast.data.loaders import (
     EAFO_COUNTS_FILE,
     GERMANY_SERIES_FILE,
     KBA_EXTRACT_FILE,
@@ -31,13 +32,15 @@ from bev_forecast.data.datasets import (
     load_thesis_univariate,
     to_monthly_index,
 )
-from bev_forecast.data.germany import build_germany_series, save_germany_series
-from bev_forecast.data.preprocessing import THESIS_OUTLIER_FIXES
-from bev_forecast.paths import ProjectPaths, get_paths
+from bev_ml_forecast.data.preprocessing import THESIS_OUTLIER_FIXES
+from bev_ml_forecast.project_paths import ProjectPaths, get_paths
 
 # The top-level command group and its "data" sub-group.
 app = typer.Typer(
-    help="Forecast the BEV share of new passenger-car registrations in Germany.",
+    help=(
+        "Machine-learning-based forecasting of the BEV share of new passenger-car registrations "
+        "in Germany."
+    ),
     no_args_is_help=True,
 )
 data_app = typer.Typer(help="Build, update and validate the datasets.", no_args_is_help=True)
@@ -46,18 +49,19 @@ app.add_typer(data_app, name="data")
 
 @app.callback()
 def main() -> None:
-    """Make ``bev-forecast`` an explicit command group.
+    """Make ``bev-ml-forecast`` an explicit command group.
 
     Typer calls this callback before every command. It does nothing itself; it only ensures that
-    commands are always called by name (``bev-forecast version``), even if just one is registered.
+    commands are always called by name (``bev-ml-forecast version``), even if just one is
+    registered.
     """
 
 
 @app.command(help="Print the package version.")
 def version() -> None:
-    """Print the installed version of the ``bev-forecast`` package.
+    """Print the installed version of the ``bev-ml-forecast`` package.
 
-    The version comes from the package metadata (see ``bev_forecast.__version__``).
+    The version comes from the package metadata (see ``bev_ml_forecast.__version__``).
     """
     typer.echo(__version__)
 
@@ -97,7 +101,7 @@ def _build_germany(paths: ProjectPaths) -> pd.DataFrame:
     """Build Germany's monthly BEV series from the committed raw data.
 
     Loads the thesis dataset (2017-01 to 2022-09) and the KBA FZ28 extract (2021-01 onwards) and
-    combines them with :func:`bev_forecast.data.germany.build_germany_series`.
+    combines them with :func:`bev_ml_forecast.data.germany_bev_share.build_germany_series`.
 
     Args:
         paths: The project paths to read the raw data from.
@@ -110,7 +114,7 @@ def _build_germany(paths: ProjectPaths) -> pd.DataFrame:
     """
     # Load both sources ...
     thesis = load_thesis_univariate(paths)
-    extract = kba.load_kba_extract(paths.kba_data / KBA_EXTRACT_FILE)
+    extract = kba_registrations.load_kba_extract(paths.kba_data / KBA_EXTRACT_FILE)
     # ... and combine them: KBA wherever it is available, the thesis data elsewhere.
     return build_germany_series(thesis, extract)
 
@@ -131,7 +135,7 @@ def data_update(
 
     Steps:
 
-    1. Load the committed extract ``data/raw/kba/kba_fz28_passenger_cars.csv``.
+    1. Load the committed extract ``data/raw/kba/kba_passenger_car_registrations.csv``.
     2. Online (default): download the workbooks of all newly published months into
        ``data/external/kba/`` and parse them. Offline: parse the workbooks that are already in
        that folder, e.g. after a manual download.
@@ -149,16 +153,16 @@ def data_update(
     # 1. Start from the committed extract (empty if it does not exist yet).
     paths = get_paths()
     extract_path = paths.kba_data / KBA_EXTRACT_FILE
-    extract = kba.load_kba_extract(extract_path)
+    extract = kba_registrations.load_kba_extract(extract_path)
     if offline:
         # 2. Offline: parse every workbook that is already in the download cache.
-        records = kba.parse_directory(paths.kba_cache)
-        extract = kba.merge_records(extract, records)
+        records = kba_registrations.parse_directory(paths.kba_cache)
+        extract = kba_registrations.merge_records(extract, records)
         typer.echo(f"Parsed {len(records)} workbook(s) in {_relative(paths.kba_cache, paths)}.")
     else:
         # 2. Online: download the missing months (all months with --refresh) and parse them.
-        with kba.make_client() as client:
-            extract, months = kba.update_kba_extract(
+        with kba_registrations.make_client() as client:
+            extract, months = kba_registrations.update_kba_extract(
                 extract,
                 paths.kba_cache,
                 client,
@@ -167,7 +171,7 @@ def data_update(
             )
         typer.echo(f"KBA FZ28: {len(months)} month(s) added or refreshed.")
     # 3. Persist the extract, then rebuild the processed series from it.
-    kba.save_kba_extract(extract, extract_path)
+    kba_registrations.save_kba_extract(extract, extract_path)
     data_build()
 
 
@@ -207,9 +211,10 @@ def data_build_eafo(
 ) -> None:
     """Rebuild ``data/raw/eafo/`` from the EAFO Excel exports.
 
-    Both workbooks are reduced to a long table of monthly BEV and total M1 registrations per
-    country (see :func:`bev_forecast.data.eafo.read_eafo_exports`). The table is written to
-    ``data/raw/eafo/eafo_m1_registrations.csv``.
+    Both workbooks are reduced to a long table of monthly BEV and total M1 (passenger-car)
+    registrations per country (see
+    :func:`bev_ml_forecast.data.eafo_registrations.read_eafo_exports`). The table is written to
+    ``data/raw/eafo/eafo_passenger_car_registrations.csv``.
 
     Args:
         bev_workbook: EAFO export ``Road - Registrations Data.xlsx`` (BEV registrations).
@@ -217,10 +222,10 @@ def data_build_eafo(
     """
     # Reduce both Excel exports to monthly counts per country ...
     paths = get_paths()
-    counts = eafo.read_eafo_exports(bev_workbook, total_workbook)
+    counts = eafo_registrations.read_eafo_exports(bev_workbook, total_workbook)
     # ... write them to data/raw/eafo/ and report their coverage.
     path = paths.eafo_data / EAFO_COUNTS_FILE
-    eafo.save_eafo_counts(counts, path)
+    eafo_registrations.save_eafo_counts(counts, path)
     months = pd.DatetimeIndex(counts["month"].unique())
     typer.echo(
         f"EAFO: {counts['country'].nunique()} countries, {len(months)} months "
@@ -252,7 +257,7 @@ def _check_thesis_multivariate(paths: ProjectPaths) -> str:
     """Check the thesis' multivariate dataset (33 countries, 2020-01 to 2022-05).
 
     A share outside 0-100 % is only accepted if it is a known anomaly that the thesis
-    preprocessing fixes (:data:`~bev_forecast.data.preprocessing.THESIS_OUTLIER_FIXES`, i.e.
+    preprocessing fixes (:data:`~bev_ml_forecast.data.preprocessing.THESIS_OUTLIER_FIXES`, i.e.
     Ireland in 2021-12). Any other violation fails the check.
 
     Args:
@@ -294,7 +299,9 @@ def _check_eafo_counts(paths: ProjectPaths) -> str:
         DataValidationError: If the recomputed shares differ from the thesis dataset.
     """
     # Recompute the shares from the raw counts ...
-    shares = eafo.compute_bev_shares(eafo.load_eafo_counts(paths.eafo_data / EAFO_COUNTS_FILE))
+    shares = eafo_registrations.compute_bev_shares(
+        eafo_registrations.load_eafo_counts(paths.eafo_data / EAFO_COUNTS_FILE)
+    )
     thesis = load_thesis_multivariate(paths)
     # ... and require an exact match: same countries, same order, same values.
     if list(shares.columns) != list(thesis.columns) or not shares.equals(thesis):
@@ -315,7 +322,7 @@ def _check_kba_extract(paths: ProjectPaths) -> str:
         DataValidationError: If months are duplicated, unsorted or missing.
     """
     # Converting the months to a monthly index validates them.
-    extract = kba.load_kba_extract(paths.kba_data / KBA_EXTRACT_FILE)
+    extract = kba_registrations.load_kba_extract(paths.kba_data / KBA_EXTRACT_FILE)
     index = to_monthly_index(extract["month"])
     return f"{len(index)} months ({_month_range(index)})"
 
@@ -324,7 +331,7 @@ def _check_germany_series(paths: ProjectPaths) -> str:
     """Check that ``data/processed/`` is up to date with the raw data.
 
     The processed series is rebuilt in memory from the raw data and compared with the stored
-    file. Any difference means that ``bev-forecast data build`` has to be run.
+    file. Any difference means that ``bev-ml-forecast data build`` has to be run.
 
     Args:
         paths: The project paths to read the data from.
@@ -341,7 +348,7 @@ def _check_germany_series(paths: ProjectPaths) -> str:
     # Both must be identical; otherwise the processed file is out of date.
     if not stored.equals(rebuilt):
         raise DataValidationError(
-            f"{GERMANY_SERIES_FILE} is out of date; run `bev-forecast data build`"
+            f"{GERMANY_SERIES_FILE} is out of date; run `bev-ml-forecast data build`"
         )
     return f"{len(stored)} months ({_month_range(stored.index)}), consistent with the raw data"
 

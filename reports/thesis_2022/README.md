@@ -40,12 +40,26 @@ has a test RMSE of 1.261.
 
 ## Files per model
 
+Each model folder (`sarima_univariate/`, `deepar_univariate/`, `sarimax_multivariate/`,
+`deepar_multivariate/`) contains:
+
 | File | Content |
 |---|---|
-| `Prediction_*.csv` | The 6-month forecast published in the thesis: mean or median, plus 50/80/95 % intervals |
-| `01_*_gridsearch_*.csv` | Complete grid-search results, sorted by test RMSE. SARIMA(X) columns: `pdq`, `seasonal_PDQs`, `AIC_Error`, `RMSE`. DeepAR columns: epochs, batches per epoch, batch size, layers, cells, `RMSE` |
+| `forecast_6_months_germany.csv` | The 6-month forecast for Germany published in the thesis: mean or median, plus 50/80/95 % intervals |
+| `forecast_6_months_21_countries_median.csv` | Multivariate DeepAR only: the median forecast for all 21 countries |
+| `grid_search_results.csv` | Complete grid-search results, sorted by test RMSE. SARIMA(X) columns: `pdq`, `seasonal_PDQs`, `AIC_Error`, `RMSE`. DeepAR columns: epochs, batches per epoch, batch size, layers, cells, `RMSE` |
 | `optuna_trials.csv` | All 100 Optuna trials: parameters, test RMSE (`value`), timing and state |
 | `optuna_summary.json` | Best Optuna trial and its parameters |
+
+The forecast and grid-search files were renamed in 2026 for clarity; their content is unchanged.
+Their original names in the thesis code:
+
+| Folder | Original forecast file(s) | Original grid-search file |
+|---|---|---|
+| `sarima_univariate/` | `Prediction_germany_6Months_SARIMA_Model.csv` | `01_SARIMA_gridsearch_RMSE_6MonthsForecast_16525_Models_ParamsMax4_V1.csv` |
+| `deepar_univariate/` | `Prediction_6Months_DeepAR_Model.csv` | `01_DeepAR_gridsearch_RMSE_6MonthsForecast_V1.csv` |
+| `sarimax_multivariate/` | `Prediction_germany_6Months_SARIMAX_Model.csv` | `01_SARIMAX_gridsearch_RMSE_6MonthsForecast_16525_Models_ParamsMax4_V2.csv` |
+| `deepar_multivariate/` | `Prediction_6Months_DeepAR_Model_Germany_Conf_Interval.csv`, `Prediction_all_21_countries_Median.csv` | `01_DeepAR_gridsearch_RMSE_6MonthsForecast_V1.csv` |
 
 The Optuna studies were pickled with Optuna 3.0 in 2022. They were exported with
 [`scripts/export_thesis_optuna_studies.py`](../../scripts/export_thesis_optuna_studies.py).

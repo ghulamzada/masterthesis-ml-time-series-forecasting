@@ -21,7 +21,7 @@ import httpx
 import numpy as np
 import pandas as pd
 
-from bev_forecast import __version__
+from bev_ml_forecast import __version__
 
 # The KBA page that links all published FZ28 workbooks, and the URL pattern of one workbook.
 PRODUCT_PAGE_URL = (
@@ -33,7 +33,8 @@ DOWNLOAD_URL = (
 )
 # Identify the project to the KBA web server (polite scraping).
 USER_AGENT = (
-    f"bev-forecast/{__version__} (+https://github.com/ghulamzada/masterthesis-time-series-analysis)"
+    f"bev-ml-forecast/{__version__} "
+    "(+https://github.com/ghulamzada/masterthesis-ml-time-series-forecasting)"
 )
 # Columns of the extract table, in this order.
 EXTRACT_COLUMNS = ("month", "total_registrations", "bev_registrations", "source_file")

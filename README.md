@@ -1,9 +1,9 @@
 # Machine-Learning-Based Forecasting of the Electric Mobility Uptake in Germany
 
-**Time series analysis of the battery-electric share of new passenger-car registrations with
-SARIMA(X) and DeepAR**
+**Machine-learning-based time series forecasting of the battery-electric share of new
+passenger-car registrations, with statistical (SARIMA(X)) and deep-learning (DeepAR) models**
 
-[![CI](https://github.com/ghulamzada/masterthesis-time-series-analysis/actions/workflows/ci.yml/badge.svg)](https://github.com/ghulamzada/masterthesis-time-series-analysis/actions/workflows/ci.yml)
+[![CI](https://github.com/ghulamzada/masterthesis-ml-time-series-forecasting/actions/workflows/ci.yml/badge.svg)](https://github.com/ghulamzada/masterthesis-ml-time-series-forecasting/actions/workflows/ci.yml)
 [![Python 3.12 | 3.13](https://img.shields.io/badge/python-3.12%20%7C%203.13-blue)](pyproject.toml)
 [![uv](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json)](https://github.com/astral-sh/uv)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
@@ -15,9 +15,9 @@ passenger-car registrations in Germany for the next six months.
 
 > [!NOTE]
 > This repository is being modernized into a reproducible, uv-managed Python package
-> (`bev_forecast`) with a data pipeline, tests and CI. The original thesis notebooks are preserved
-> unchanged in [`notebooks/archive/thesis_2022/`](notebooks/archive/thesis_2022/) and under the
-> git tag `thesis-2022`.
+> (`bev_ml_forecast`) with a data pipeline, tests and CI. The original thesis notebooks are kept
+> in [`notebooks/archive/thesis_2022/`](notebooks/archive/thesis_2022/) with their code and
+> outputs unchanged, and exactly as submitted under the git tag `thesis-2022`.
 
 ## Contents
 
@@ -44,6 +44,7 @@ passenger-car registrations in Germany for the next six months.
 | **Second examiner** | Dr.-Ing. Alexander Wanitschke |
 | **Submitted** | 6 December 2022 |
 | **Language** | German, with an English abstract |
+| **Code URL in the thesis** | `github.com/ghulamzada/masterthesis-time-series-analysis`, this repository's former name; GitHub redirects it here |
 
 ### Abstract
 
@@ -85,7 +86,8 @@ described in [`data/README.md`](data/README.md).
 
 ## Methods
 
-- **Models:** SARIMA and SARIMAX ([statsmodels](https://www.statsmodels.org/)), and DeepAR, an
+- **Models:** the statistical time series models SARIMA and SARIMAX
+  ([statsmodels](https://www.statsmodels.org/)) and the deep-learning model DeepAR, an
   autoregressive recurrent neural network ([GluonTS](https://ts.gluon.ai/)).
 - **Exploratory analysis:** stationarity test (ADF), ACF and PACF plots and a multiplicative ETS
   decomposition.
@@ -122,10 +124,10 @@ modernized code separates tuning from testing.
 Requires [uv](https://docs.astral.sh/uv/).
 
 ```bash
-uv sync                          # create .venv with the locked dependencies
-uv run bev-forecast --help       # command-line interface
-uv run bev-forecast data update  # fetch the latest KBA statistics (Germany, 2017 to today)
-uv run pytest                    # test suite
+uv sync                             # create .venv with the locked dependencies
+uv run bev-ml-forecast --help       # command-line interface
+uv run bev-ml-forecast data update  # fetch the latest KBA statistics (Germany, 2017 to today)
+uv run pytest                       # test suite
 ```
 
 The development setup and the coding conventions are described in
@@ -139,7 +141,7 @@ The development setup and the coding conventions are described in
 ├── notebooks/archive/     the original thesis notebooks (frozen)
 ├── reports/thesis_2022/   thesis results: forecasts, grid searches, Optuna trials, metrics.json
 ├── scripts/               one-off helper scripts
-├── src/bev_forecast/      the Python package: command-line interface and data pipeline
+├── src/bev_ml_forecast/   the Python package: command-line interface and data pipeline
 ├── tests/                 pytest test suite
 ├── CITATION.cff           citation metadata
 ├── CONTRIBUTING.md        development setup and conventions
@@ -159,7 +161,7 @@ button uses [`CITATION.cff`](CITATION.cff).
   type   = {Master's thesis},
   year   = {2022},
   month  = dec,
-  url    = {https://github.com/ghulamzada/masterthesis-time-series-analysis}
+  url    = {https://github.com/ghulamzada/masterthesis-ml-time-series-forecasting}
 }
 ```
 

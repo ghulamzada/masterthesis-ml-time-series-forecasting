@@ -61,7 +61,7 @@ def replace_with_neighbour_mean(
         ValueError: If ``month`` is the first or last month, i.e. a neighbour is missing.
 
     Example:
-        >>> from bev_forecast.data.datasets import to_monthly_index
+        >>> from bev_ml_forecast.data.loaders import to_monthly_index
         >>> frame = pd.DataFrame(
         ...     {"Ireland": [17.38, 111.32, 10.79]},
         ...     index=to_monthly_index(["2021-11-01", "2021-12-01", "2022-01-01"]),

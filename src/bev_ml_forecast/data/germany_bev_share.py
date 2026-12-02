@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from bev_forecast.data.datasets import TARGET, DataValidationError, to_monthly_index
+from bev_ml_forecast.data.loaders import TARGET, DataValidationError, to_monthly_index
 
 # Values of the "source" column: where a month's share comes from.
 SOURCE_THESIS = "thesis"
@@ -25,7 +25,8 @@ def kba_bev_share(extract: pd.DataFrame) -> pd.Series:
     the thesis dataset, so both sources can be compared exactly.
 
     Args:
-        extract: The KBA FZ28 extract (see :func:`bev_forecast.data.kba.records_to_frame`).
+        extract: The KBA FZ28 extract (see
+            :func:`bev_ml_forecast.data.kba_registrations.records_to_frame`).
 
     Returns:
         The shares as a series named ``bev_share_pct`` with a monthly index.

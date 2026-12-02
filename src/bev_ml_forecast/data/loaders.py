@@ -12,17 +12,17 @@ from dataclasses import dataclass
 
 import pandas as pd
 
-from bev_forecast.paths import ProjectPaths, get_paths
+from bev_ml_forecast.project_paths import ProjectPaths, get_paths
 
 # Name of the target column/series: the BEV share in percent.
 TARGET = "bev_share_pct"
 GERMANY = "Germany"
 
-# File names of the datasets (their folders are defined in bev_forecast.paths).
+# File names of the datasets (their folders are defined in bev_ml_forecast.project_paths).
 THESIS_UNIVARIATE_FILE = "Univariate_BEV_PKW_Dataset.csv"
 THESIS_MULTIVARIATE_FILE = "01_Multivariate_BEV_PKW_Dataset.csv"
-EAFO_COUNTS_FILE = "eafo_m1_registrations.csv"
-KBA_EXTRACT_FILE = "kba_fz28_passenger_cars.csv"
+EAFO_COUNTS_FILE = "eafo_passenger_car_registrations.csv"
+KBA_EXTRACT_FILE = "kba_passenger_car_registrations.csv"
 GERMANY_SERIES_FILE = "germany_bev_share_monthly.csv"
 
 
@@ -133,7 +133,8 @@ def load_thesis_univariate(paths: ProjectPaths | None = None) -> pd.Series:
     The months become a validated monthly index, and every share must lie between 0 and 100 %.
 
     Args:
-        paths: Project paths to read from. Defaults to :func:`bev_forecast.paths.get_paths`.
+        paths: Project paths to read from. Defaults to
+            :func:`bev_ml_forecast.project_paths.get_paths`.
 
     Returns:
         The 69 monthly shares as a series named ``bev_share_pct``.
@@ -161,11 +162,12 @@ def load_thesis_multivariate(paths: ProjectPaths | None = None) -> pd.DataFrame:
 
     The data covers 2020-01 to 2022-05. The values are returned unchanged, including the known
     EAFO anomaly for Ireland in 2021-12 (111.32 %); the thesis fixes it during preprocessing (see
-    :func:`bev_forecast.data.preprocessing.apply_thesis_outlier_fixes`). Range checks are therefore
-    left to the caller; this loader only rejects gaps and missing values.
+    :func:`bev_ml_forecast.data.preprocessing.apply_thesis_outlier_fixes`). Range checks are
+    therefore left to the caller; this loader only rejects gaps and missing values.
 
     Args:
-        paths: Project paths to read from. Defaults to :func:`bev_forecast.paths.get_paths`.
+        paths: Project paths to read from. Defaults to
+            :func:`bev_ml_forecast.project_paths.get_paths`.
 
     Returns:
         A frame with one row per month and one column per country (shares in percent).
@@ -186,12 +188,13 @@ def load_thesis_multivariate(paths: ProjectPaths | None = None) -> pd.DataFrame:
 def load_germany_series(paths: ProjectPaths | None = None) -> pd.DataFrame:
     """Load Germany's monthly BEV share from 2017-01 to the latest KBA publication.
 
-    The file is built by ``bev-forecast data build`` (see
-    :func:`bev_forecast.data.germany.build_germany_series`). Months are validated and every share
-    must lie between 0 and 100 %.
+    The file is built by ``bev-ml-forecast data build`` (see
+    :func:`bev_ml_forecast.data.germany_bev_share.build_germany_series`). Months are validated and
+    every share must lie between 0 and 100 %.
 
     Args:
-        paths: Project paths to read from. Defaults to :func:`bev_forecast.paths.get_paths`.
+        paths: Project paths to read from. Defaults to
+            :func:`bev_ml_forecast.project_paths.get_paths`.
 
     Returns:
         A frame indexed by month with the columns ``bev_share_pct``, ``bev_registrations`` and
