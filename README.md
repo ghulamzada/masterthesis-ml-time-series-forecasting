@@ -3,7 +3,7 @@
 **Forecasting the share of fully electric cars among new registrations in Germany, with machine learning and statistical models (SARIMA(X), DeepAR) models**
 
 [![CI](https://github.com/ghulamzada/masterthesis-ml-time-series-forecasting/actions/workflows/ci.yml/badge.svg)](https://github.com/ghulamzada/masterthesis-ml-time-series-forecasting/actions/workflows/ci.yml)
-[![Python 3.12 | 3.13](https://img.shields.io/badge/python-3.12%20%7C%203.13-blue)](pyproject.toml)
+[![Python 3.14](https://img.shields.io/badge/python-3.14-blue)](pyproject.toml)
 [![uv](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json)](https://github.com/astral-sh/uv)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
@@ -136,7 +136,7 @@ The development setup and the coding conventions are described in
 ## Repository structure
 
 ```text
-├── .github/workflows/     CI: lint, type check, tests and secret scan
+├── .github/workflows/     CI: lint, format, type check, file checks, tests, secret scan
 ├── data/                  datasets (raw: thesis, EAFO, KBA; processed), see data/README.md
 ├── notebooks/archive/     the original thesis notebooks (frozen)
 ├── reports/thesis_2022/   thesis results: forecasts, grid searches, Optuna trials, metrics.json

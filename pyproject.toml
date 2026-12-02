@@ -6,7 +6,7 @@ readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "Taj Mohammad Ghulam Zada" }]
-requires-python = ">=3.12,<3.14"
+requires-python = ">=3.14,<3.15"
 keywords = [
     "machine-learning", "deep-learning", "time-series", "time-series-forecasting", "forecasting",
     "electric-vehicles", "electric-mobility", "bev", "sarima", "sarimax", "deepar", "gluonts",
@@ -16,8 +16,7 @@ classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Science/Research",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.12",
-    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
     "Topic :: Scientific/Engineering :: Information Analysis",
 ]
@@ -88,7 +87,7 @@ default-groups = ["dev"]
 
 [tool.ruff]
 line-length = 100
-target-version = "py312"
+target-version = "py314"
 extend-exclude = ["notebooks/archive"]
 
 [tool.ruff.lint]
@@ -130,7 +129,7 @@ known-first-party = ["bev_ml_forecast"]
 docstring-code-format = true
 
 [tool.mypy]
-python_version = "3.12"
+python_version = "3.14"
 files = ["src"]
 disallow_untyped_defs = true
 disallow_incomplete_defs = true
