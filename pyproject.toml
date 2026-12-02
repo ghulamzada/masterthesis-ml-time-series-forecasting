@@ -1,7 +1,7 @@
 [project]
 name = "bev-ml-forecast"
 version = "2.0.0.dev0"
-description = "Machine-learning-based time series forecasting of the battery-electric (BEV) share of new passenger-car registrations in Germany with SARIMA(X), DeepAR and modern baselines - modernized code of a master's thesis (Technische Hochschule Brandenburg, 2022)."
+description = "Forecasting the electric-car share of new registrations in Germany with machine learning and statistical models (master's thesis, Technische Hochschule Brandenburg, 2022)."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]

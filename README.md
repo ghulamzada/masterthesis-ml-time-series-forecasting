@@ -1,7 +1,6 @@
 # Machine-Learning-Based Forecasting of the Electric Mobility Uptake in Germany
 
-**Machine-learning-based time series forecasting of the battery-electric share of new
-passenger-car registrations, with statistical (SARIMA(X)) and deep-learning (DeepAR) models**
+**Forecasting the share of fully electric cars among new registrations in Germany, with machine learning and statistical models (SARIMA(X), DeepAR) models**
 
 [![CI](https://github.com/ghulamzada/masterthesis-ml-time-series-forecasting/actions/workflows/ci.yml/badge.svg)](https://github.com/ghulamzada/masterthesis-ml-time-series-forecasting/actions/workflows/ci.yml)
 [![Python 3.12 | 3.13](https://img.shields.io/badge/python-3.12%20%7C%203.13-blue)](pyproject.toml)
@@ -42,9 +41,10 @@ passenger-car registrations in Germany for the next six months.
 | **University** | Technische Hochschule Brandenburg (Brandenburg University of Applied Sciences), Department of Business and Management (Fachbereich Wirtschaft) |
 | **Supervisor** | Prof. Dr. Olga Levina |
 | **Second examiner** | Dr.-Ing. Alexander Wanitschke |
+| **Industry partner** | NOW GmbH |
 | **Submitted** | 6 December 2022 |
 | **Language** | German, with an English abstract |
-| **Code URL in the thesis** | `github.com/ghulamzada/masterthesis-time-series-analysis`, this repository's former name; GitHub redirects it here |
+| **Code URL in the thesis** | `github.com/ghulamzada/masterthesis-time-series-analysis`, (_this repository's former name; GitHub redirects it here_) |
 
 ### Abstract
 

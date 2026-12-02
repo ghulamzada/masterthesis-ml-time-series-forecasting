@@ -2,11 +2,12 @@ cff-version: 1.2.0
 message: "If you use this software or its results, please cite it as below."
 title: "bev-ml-forecast: Machine-Learning-Based Forecasting of the Electric Mobility Uptake in Germany"
 abstract: >-
-  Machine-learning-based time series forecasting of the market share of battery-electric
-  passenger cars (BEV) in new registrations in Germany, with statistical models (SARIMA, SARIMAX),
-  deep learning (DeepAR) and modern baselines. Modernized, reproducible code of the master's
-  thesis "Machine-Learning-basiertes Forecasting des Elektromobilitätshochlaufs in Deutschland"
-  (Technische Hochschule Brandenburg, 2022).
+  Python package for forecasting the monthly share of battery-electric vehicles (BEV) among new
+  passenger-car registrations in Germany. It rebuilds the statistical (SARIMA, SARIMAX) and
+  deep-learning (DeepAR) models of the master's thesis "Machine-Learning-basiertes Forecasting
+  des Elektromobilitätshochlaufs in Deutschland" (Technische Hochschule Brandenburg, 2022) as
+  tested, reproducible code, and extends the thesis data with official Kraftfahrt-Bundesamt
+  (KBA) statistics up to 2026.
 type: software
 authors:
   - family-names: "Ghulam Zada"
@@ -44,12 +45,13 @@ preferred-citation:
     - de
   url: "https://github.com/ghulamzada/masterthesis-ml-time-series-forecasting"
   abstract: >-
-    Two machine learning models, SARIMA(X) and DeepAR, forecast the market share of new
-    battery-electric passenger-car (BEV) registrations in Germany. Four univariate and
-    multivariate models were trained and compared by their RMSE on the last six months of the
-    data. SARIMA forecast best on the univariate German series; DeepAR forecast best on the
-    multivariate dataset of 21 European countries and, unlike SARIMAX, needs no future values of
-    exogenous variables.
+    This thesis forecasts the monthly share of battery-electric vehicles (BEV) among new
+    passenger-car registrations in Germany six months ahead. It compares a statistical model
+    (SARIMA/SARIMAX) with a deep-learning model (DeepAR), each trained once on the German series
+    alone (univariate) and once on 21 European countries (multivariate). On the German series,
+    SARIMA was most accurate (test RMSE 0.88 percentage points). On the multivariate data, DeepAR
+    was more accurate than SARIMAX (1.48 vs 2.25). Unlike SARIMAX, DeepAR also needs no future
+    values of the other countries.
   keywords:
     - forecasting
     - time series analysis
