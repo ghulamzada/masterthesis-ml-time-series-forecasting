@@ -7,7 +7,7 @@
 
    ```bash
    uv sync                          # project + dev tools (pytest, ruff, mypy, pre-commit)
-   uv run pre-commit install
+   uv run pre-commit install        # git hooks: checks on commit, checks + tests on push
    ```
 
    Optional extras: `uv sync --extra foundation` (Chronos foundation models), `uv sync --extra viz`
@@ -21,8 +21,30 @@
 | Include slow (model training) and online (network) tests | `uv run pytest --run-slow --run-online` |
 | Lint and format | `uv run ruff check --fix . && uv run ruff format .` |
 | Type check | `uv run mypy` |
-| All hooks on all files | `uv run pre-commit run --all-files` |
+| Commit checks on all files | `uv run pre-commit run --all-files` |
+| Push checks on all files (incl. tests) | `uv run pre-commit run --all-files --hook-stage pre-push` |
 | Add a dependency | `uv add <package>` (with `--dev`, `--group notebooks` or `--optional <extra>`) |
+
+## Git hooks
+
+`uv run pre-commit install` installs two git hooks, configured in
+[`.pre-commit-config.yaml`](.pre-commit-config.yaml):
+
+| Hook | Runs on | Checks |
+|---|---|---|
+| `pre-commit` | the staged files of every `git commit` | file hygiene (large files, merge conflicts, YAML/TOML syntax, private keys, line endings, trailing whitespace), ruff lint, ruff format check, mypy, `uv lock --check`, nbstripout, gitleaks |
+| `pre-push` | the files changed by the commits of every `git push` | ruff lint, ruff format check, mypy and the test suite, as a safety net before CI |
+
+- **Same versions as CI.** ruff, mypy and pytest run through `uv run`, so they use the versions
+  pinned in `uv.lock`, just like CI.
+- **Check-only.** The ruff, mypy and test hooks never change your files. If ruff fails, run
+  `uv run ruff check --fix . && uv run ruff format .`, review the changes, stage them and commit
+  again. Only the file-hygiene hooks and nbstripout fix files themselves; stage their changes and
+  commit again.
+- **Fast.** With warm caches, the commit checks take about 4 seconds and the push checks about
+  3 seconds, even on all files. The push checks skip the opt-in `slow` and `online` tests.
+- **Bypass only in emergencies.** `git commit --no-verify` and `git push --no-verify` skip the
+  hooks, but CI runs the same checks on every pull request.
 
 ## Conventions
 
