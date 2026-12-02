@@ -16,9 +16,10 @@ The ultimate goal is to forecast the future 6 months of market share of new regi
 Requires [uv](https://docs.astral.sh/uv/).
 
 ```bash
-uv sync                      # create .venv with the locked dependencies
-uv run bev-forecast --help   # command-line interface
-uv run pytest                # test suite
+uv sync                          # create .venv with the locked dependencies
+uv run bev-forecast --help       # command-line interface
+uv run bev-forecast data update  # fetch the latest KBA statistics (Germany, 2017 to today)
+uv run pytest                    # test suite
 ```
 
 The datasets and their sources are described in [`data/README.md`](data/README.md).
