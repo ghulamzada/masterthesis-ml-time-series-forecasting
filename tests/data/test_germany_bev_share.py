@@ -1,11 +1,13 @@
-"""Tests of how Germany's monthly series is assembled in :mod:`bev_forecast.data.germany`."""
+"""Tests of how Germany's monthly series is assembled in :mod:`bev_ml_forecast.data.germany_bev_share`."""
 
 from __future__ import annotations
 
 import pandas as pd
 import pytest
 
-from bev_forecast.data.datasets import (
+from bev_ml_forecast.data.germany_bev_share import SOURCE_KBA, SOURCE_THESIS, build_germany_series
+from bev_ml_forecast.data.kba_registrations import Fz28Record, load_kba_extract, records_to_frame
+from bev_ml_forecast.data.loaders import (
     KBA_EXTRACT_FILE,
     TARGET,
     DataValidationError,
@@ -13,9 +15,7 @@ from bev_forecast.data.datasets import (
     load_thesis_univariate,
     to_monthly_index,
 )
-from bev_forecast.data.germany import SOURCE_KBA, SOURCE_THESIS, build_germany_series
-from bev_forecast.data.kba import Fz28Record, load_kba_extract, records_to_frame
-from bev_forecast.paths import get_paths
+from bev_ml_forecast.project_paths import get_paths
 
 
 def _thesis(values: dict[str, float]) -> pd.Series:
@@ -37,7 +37,7 @@ def _extract(rows: dict[str, tuple[int, int]]) -> pd.DataFrame:
         rows: ``(total, bev)`` registrations per month (``YYYY-MM-DD``).
 
     Returns:
-        The extract table (see :func:`bev_forecast.data.kba.records_to_frame`).
+        The extract table (see :func:`bev_ml_forecast.data.kba_registrations.records_to_frame`).
     """
     return records_to_frame(
         Fz28Record(pd.Timestamp(month), total, bev, f"{month}.xlsx")

@@ -1,4 +1,4 @@
-"""Tests of the command-line interface ``bev-forecast``."""
+"""Tests of the command-line interface ``bev-ml-forecast``."""
 
 from __future__ import annotations
 
@@ -10,16 +10,16 @@ import pandas as pd
 import pytest
 from typer.testing import CliRunner
 
-from bev_forecast import __version__
-from bev_forecast.cli import app
-from bev_forecast.paths import ROOT_ENV_VAR, get_paths
+from bev_ml_forecast import __version__
+from bev_ml_forecast.cli import app
+from bev_ml_forecast.project_paths import ROOT_ENV_VAR, get_paths
 
 # Runs CLI commands in-process and captures their output.
 runner = CliRunner()
 
 
 def test_version_command_prints_package_version() -> None:
-    """``bev-forecast version`` prints exactly the installed package version."""
+    """``bev-ml-forecast version`` prints exactly the installed package version."""
     result = runner.invoke(app, ["version"])
 
     assert result.exit_code == 0
@@ -27,7 +27,7 @@ def test_version_command_prints_package_version() -> None:
 
 
 def test_data_validate_passes_on_the_committed_data() -> None:
-    """All five dataset checks of ``bev-forecast data validate`` pass on the committed data."""
+    """All five dataset checks of ``bev-ml-forecast data validate`` pass on the committed data."""
     result = runner.invoke(app, ["data", "validate"])
 
     assert result.exit_code == 0, result.output
@@ -39,7 +39,7 @@ def test_data_validate_passes_on_the_committed_data() -> None:
 def project_copy(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """Create a temporary project root that contains a copy of the committed raw data.
 
-    The ``BEV_FORECAST_ROOT`` environment variable points the package at the copy, so commands
+    The ``BEV_ML_FORECAST_ROOT`` environment variable points the package at the copy, so commands
     that write files cannot change the repository.
 
     Args:
@@ -56,7 +56,7 @@ def project_copy(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 def test_data_build_reproduces_the_committed_processed_series(project_copy: Path) -> None:
-    """``bev-forecast data build`` recreates the committed processed CSV byte for byte."""
+    """``bev-ml-forecast data build`` recreates the committed processed CSV byte for byte."""
     result = runner.invoke(app, ["data", "build"])
 
     assert result.exit_code == 0, result.output

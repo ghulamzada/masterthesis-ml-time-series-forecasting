@@ -1,12 +1,16 @@
-"""Tests of the EAFO data reduction in :mod:`bev_forecast.data.eafo`."""
+"""Tests of the EAFO data reduction in :mod:`bev_ml_forecast.data.eafo_registrations`."""
 
 from __future__ import annotations
 
 import pandas as pd
 import pytest
 
-from bev_forecast.data.eafo import compute_bev_shares, eafo_counts_from_frames, load_eafo_counts
-from bev_forecast.paths import get_paths
+from bev_ml_forecast.data.eafo_registrations import (
+    compute_bev_shares,
+    eafo_counts_from_frames,
+    load_eafo_counts,
+)
+from bev_ml_forecast.project_paths import get_paths
 
 
 def test_counts_reproduce_the_thesis_multivariate_dataset_exactly() -> None:
@@ -17,7 +21,7 @@ def test_counts_reproduce_the_thesis_multivariate_dataset_exactly() -> None:
     """
     # The committed counts and the thesis CSV (read without the package's loaders).
     paths = get_paths()
-    counts = load_eafo_counts(paths.eafo_data / "eafo_m1_registrations.csv")
+    counts = load_eafo_counts(paths.eafo_data / "eafo_passenger_car_registrations.csv")
     thesis = pd.read_csv(
         paths.thesis_data / "01_Multivariate_BEV_PKW_Dataset.csv",
         index_col="datum",
