@@ -56,6 +56,52 @@
 - Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/)
   (`feat:`, `fix:`, `docs:`, `build:`, `ci:`, `chore:`, …).
 
+## Docstrings and comments
+
+Every module, class and function has a
+[Google-style docstring](https://google.github.io/styleguide/pyguide.html#38-comments-and-docstrings).
+That includes private helpers and tests. A docstring contains:
+
+- a one-line summary, followed by a short explanation of the **logic**: the steps the code
+  takes and why;
+- `Args:`, `Returns:` (or `Yields:`) and `Raises:` sections where they apply;
+- an `Example:` section for small, pure helpers. Examples are run as tests by
+  `tests/test_docstring_examples.py`, so they must stay correct.
+
+Inside function bodies, add a one-line comment every few lines that explains the next step:
+*what* happens and *why*, not the Python syntax.
+
+```python
+def split_last(data: pd.Series, horizon: int) -> tuple[pd.Series, pd.Series]:
+    """Split off the last ``horizon`` observations as the test set.
+
+    Args:
+        data: Time-ordered series.
+        horizon: Number of observations in the test set.
+
+    Returns:
+        The training part and the test part, in this order.
+
+    Raises:
+        ValueError: If ``horizon`` leaves no observation in one of the parts.
+
+    Example:
+        >>> train, test = split_last(pd.Series(range(10)), horizon=3)
+        >>> test.tolist()
+        [7, 8, 9]
+    """
+    # Both parts must contain at least one observation.
+    if not 0 < horizon < len(data):
+        raise ValueError(f"horizon must be between 1 and {len(data) - 1}, got {horizon}.")
+    return data.iloc[:-horizon], data.iloc[-horizon:]
+```
+
+ruff enforces the docstring rules: pydocstyle (`D`, Google convention) plus pydoclint's checks for
+documented return values and raised exceptions (`DOC201`, `DOC402`, `DOC501`). Missing or
+incomplete docstrings therefore fail `uv run ruff check .`, the git hooks and CI. Typer
+commands pass their `--help` text with `help=...`, so their docstrings can have `Args:` sections
+without changing the CLI help.
+
 ## Upgrading uv
 
 CI pins the uv version that wrote `uv.lock` (`UV_VERSION` in `.github/workflows/ci.yml`). After

@@ -1,3 +1,5 @@
+"""Tests of the EAFO data reduction in :mod:`bev_forecast.data.eafo`."""
+
 from __future__ import annotations
 
 import pandas as pd
@@ -8,6 +10,12 @@ from bev_forecast.paths import get_paths
 
 
 def test_counts_reproduce_the_thesis_multivariate_dataset_exactly() -> None:
+    """Shares computed from the committed counts equal the thesis CSV in every cell.
+
+    The thesis CSV is read independently with plain pandas, so this test does not depend on the
+    loader that it would otherwise share with the code under test.
+    """
+    # The committed counts and the thesis CSV (read without the package's loaders).
     paths = get_paths()
     counts = load_eafo_counts(paths.eafo_data / "eafo_m1_registrations.csv")
     thesis = pd.read_csv(
@@ -18,12 +26,15 @@ def test_counts_reproduce_the_thesis_multivariate_dataset_exactly() -> None:
 
     shares = compute_bev_shares(counts)
 
+    # Same countries in the same order, same months and exactly the same values.
     assert list(shares.columns) == list(thesis.columns)
     assert (shares.index == thesis.index).all()
     assert (shares.to_numpy() == thesis.to_numpy()).all()
 
 
 def test_counts_from_frames_keeps_bev_only_and_drops_zero_padded_months() -> None:
+    """Only BEV rows are summed per country, and the zero-padded March column is dropped."""
+    # Two countries; Austria has two BEV models and one PHEV model; March is EAFO's zero padding.
     months = ["31-1-2020", "29-2-2020", "31-3-2020"]
     bev_frame = pd.DataFrame(
         [
@@ -41,6 +52,7 @@ def test_counts_from_frames_keeps_bev_only_and_drops_zero_padded_months() -> Non
 
     counts = eafo_counts_from_frames(bev_frame, total_frame)
 
+    # January and February remain; Austria's BEV counts are 10 + 5 and 20 + 5 (no PHEV).
     assert counts["month"].unique().tolist() == list(pd.to_datetime(["2020-01-01", "2020-02-01"]))
     austria = counts[counts["country"] == "Austria"]
     assert austria["bev_registrations"].tolist() == [15, 25]
@@ -48,6 +60,7 @@ def test_counts_from_frames_keeps_bev_only_and_drops_zero_padded_months() -> Non
 
 
 def test_compute_bev_shares_rounds_to_two_decimals() -> None:
+    """1/3 and 2/3 become 33.33 % and 66.67 %, on a monthly index."""
     counts = pd.DataFrame(
         {
             "month": pd.to_datetime(["2020-01-01", "2020-02-01"]),
