@@ -1,0 +1,19 @@
+{
+  "study_name": "DeepAR Model (Multivariate Time Series Analysis)",
+  "direction": "minimize",
+  "n_trials": 100,
+  "n_completed_trials": 100,
+  "best_trial": 11,
+  "best_value": 1.4763819669934264,
+  "best_params": {
+    "num_layers": 23,
+    "num_cells": 2,
+    "dropout_rate": 0.1122435424261366,
+    "epochs": 50,
+    "batch_size": 10,
+    "num_batches_per_epoch": 14,
+    "learning_rate": 0.09685043383629997,
+    "context_length": 19
+  },
+  "source_file": "01_DeepAR_Optuna_HPO_6MonthsForecast_V1.pkl"
+}

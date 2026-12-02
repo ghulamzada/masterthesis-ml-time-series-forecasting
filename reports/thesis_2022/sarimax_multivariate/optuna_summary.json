@@ -1,0 +1,17 @@
+{
+  "study_name": "Sarimax_HPO_Study_Multivariate_TSA_ParamsMax4",
+  "direction": "minimize",
+  "n_trials": 100,
+  "n_completed_trials": 17,
+  "best_trial": 9,
+  "best_value": 2.273720368361959,
+  "best_params": {
+    "p": 4,
+    "d": 0,
+    "q": 1,
+    "P": 1,
+    "D": 0,
+    "Q": 2
+  },
+  "source_file": "01_SARIMAX_Optuna_HPO_6MonthsForecast_ParamsMax4_V2.pkl"
+}

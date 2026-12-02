@@ -1,0 +1,17 @@
+{
+  "study_name": "SARIMA_Optuna_HPO_Study_Univariate_TSA_ParamsMax4",
+  "direction": "minimize",
+  "n_trials": 100,
+  "n_completed_trials": 100,
+  "best_trial": 18,
+  "best_value": 1.2609993895180844,
+  "best_params": {
+    "p": 3,
+    "d": 2,
+    "q": 2,
+    "P": 1,
+    "D": 0,
+    "Q": 1
+  },
+  "source_file": "01_SARIMA_Optuna_HPO_6MonthsForecast_ParamsMax4_V1.pkl"
+}
