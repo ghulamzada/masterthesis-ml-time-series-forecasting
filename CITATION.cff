@@ -1,0 +1,29 @@
+cff-version: 1.2.0
+message: "If you use this software or its results, please cite it as below."
+title: "bev-forecast: Machine Learning based Forecasting of the Electric Mobility Uptake in Germany"
+abstract: >-
+  Time series analysis and forecasting of the market share of battery-electric passenger cars
+  (BEV) in new registrations in Germany with SARIMA(X), DeepAR and modern baselines.
+  Modernized, reproducible code of a master's thesis (Technische Hochschule Brandenburg, 2022).
+type: software
+authors:
+  - family-names: "Ghulam Zada"
+    given-names: "Taj Mohammad"
+license: MIT
+repository-code: "https://github.com/ghulamzada/masterthesis-time-series-analysis"
+keywords:
+  - time series forecasting
+  - electric vehicles
+  - SARIMA
+  - DeepAR
+  - Kraftfahrt-Bundesamt
+preferred-citation:
+  type: thesis
+  thesis-type: "Master's thesis"
+  title: "Machine Learning basiertes Forecasting des Elektromobilitätshochlaufs in Deutschland"
+  authors:
+    - family-names: "Ghulam Zada"
+      given-names: "Taj Mohammad"
+  institution:
+    name: "Technische Hochschule Brandenburg"
+  year: 2022
