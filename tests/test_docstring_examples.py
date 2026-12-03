@@ -10,7 +10,7 @@ import pytest
 
 import bev_ml_forecast
 
-# Every module of the package, e.g. "bev_ml_forecast.data.kba_registrations".
+# Every module of the package, e.g. "bev_ml_forecast.data_preparation.kba_registrations".
 MODULES = sorted(
     module.name
     for module in pkgutil.walk_packages(bev_ml_forecast.__path__, prefix="bev_ml_forecast.")

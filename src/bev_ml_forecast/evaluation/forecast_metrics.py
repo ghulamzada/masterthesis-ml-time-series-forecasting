@@ -25,12 +25,14 @@ from collections.abc import Sequence
 import numpy as np
 import pandas as pd
 
-from bev_ml_forecast.models.forecaster_protocol import ForecastResult, central_interval_quantiles
+from bev_ml_forecast.models.model_interface import ForecastResult, central_interval_quantiles
 
 DEFAULT_INTERVAL_LEVELS: tuple[float, ...] = (0.5, 0.8, 0.95)
 
 
-def _aligned_values(actual: pd.Series, forecast: pd.Series) -> tuple[np.ndarray, np.ndarray]:
+def _validated_value_arrays(
+    actual: pd.Series, forecast: pd.Series
+) -> tuple[np.ndarray, np.ndarray]:
     """Return the values of two series after checking that they cover the same months.
 
     Args:
@@ -69,7 +71,7 @@ def rmse(actual: pd.Series, forecast: pd.Series) -> float:
         >>> rmse(pd.Series([1.0, 2.0], months), pd.Series([2.0, 4.0], months))
         1.5811388300841898
     """
-    a, f = _aligned_values(actual, forecast)
+    a, f = _validated_value_arrays(actual, forecast)
     return float(np.sqrt(np.mean((a - f) ** 2)))
 
 
@@ -88,7 +90,7 @@ def mae(actual: pd.Series, forecast: pd.Series) -> float:
         >>> mae(pd.Series([1.0, 2.0], months), pd.Series([2.0, 4.0], months))
         1.5
     """
-    a, f = _aligned_values(actual, forecast)
+    a, f = _validated_value_arrays(actual, forecast)
     return float(np.mean(np.abs(a - f)))
 
 
@@ -110,7 +112,7 @@ def mape(actual: pd.Series, forecast: pd.Series) -> float:
         >>> mape(pd.Series([10.0, 20.0], months), pd.Series([11.0, 18.0], months))
         10.0
     """
-    a, f = _aligned_values(actual, forecast)
+    a, f = _validated_value_arrays(actual, forecast)
     if (a == 0).any():
         raise ValueError("MAPE is undefined when an actual value is zero.")
     return float(np.mean(np.abs((a - f) / a)) * 100)
@@ -134,7 +136,7 @@ def smape(actual: pd.Series, forecast: pd.Series) -> float:
         >>> round(smape(pd.Series([10.0, 20.0], months), pd.Series([11.0, 18.0], months)), 4)
         10.0251
     """
-    a, f = _aligned_values(actual, forecast)
+    a, f = _validated_value_arrays(actual, forecast)
     denominator = (np.abs(a) + np.abs(f)) / 2
     errors = np.divide(np.abs(a - f), denominator, out=np.zeros_like(a), where=denominator > 0)
     return float(np.mean(errors) * 100)
@@ -169,7 +171,7 @@ def mase(
         >>> mase(pd.Series([5.0, 6.0], months), pd.Series([6.0, 6.0], months), training, 1)
         0.3333333333333333
     """
-    a, f = _aligned_values(actual, forecast)
+    a, f = _validated_value_arrays(actual, forecast)
     history = training.to_numpy(dtype=float)
     if len(history) <= season_length:
         raise ValueError(
@@ -198,8 +200,8 @@ def interval_coverage(actual: pd.Series, lower: pd.Series, upper: pd.Series) -> 
         >>> interval_coverage(actual, actual - 1, actual.clip(upper=4) + 1)
         0.75
     """
-    a, low = _aligned_values(actual, lower)
-    _, high = _aligned_values(actual, upper)
+    a, low = _validated_value_arrays(actual, lower)
+    _, high = _validated_value_arrays(actual, upper)
     return float(np.mean((a >= low) & (a <= high)))
 
 
@@ -222,7 +224,7 @@ def quantile_loss(actual: pd.Series, quantile_forecast: pd.Series, level: float)
         >>> quantile_loss(pd.Series([10.0, 10.0], months), pd.Series([8.0, 12.0], months), 0.9)
         1.0
     """
-    a, q = _aligned_values(actual, quantile_forecast)
+    a, q = _validated_value_arrays(actual, quantile_forecast)
     error = a - q
     return float(np.mean(np.maximum(level * error, (level - 1) * error)))
 

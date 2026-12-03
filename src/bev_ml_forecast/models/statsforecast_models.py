@@ -1,8 +1,15 @@
-"""Adapter that runs models of the statsforecast library as :class:`Forecaster`.
+"""Models of the statsforecast library: an adapter plus automatic ARIMA, ETS and Theta models.
 
 statsforecast models return prediction intervals as ``lo-<level>`` and ``hi-<level>`` arrays. The
-adapter converts them into the quantiles of a :class:`ForecastResult`. Its intervals are based on
-the normal distribution, so the median equals the mean.
+adapter :class:`StatsForecastModel` converts them into the quantiles of a :class:`ForecastResult`.
+Its intervals are based on the normal distribution, so the median equals the mean.
+
+The automatic models select their own configuration on the training data, which makes them a fast,
+independent cross-check of the thesis' grid-searched SARIMA:
+
+* **AutoARIMA** picks the SARIMA orders by information criterion (AICc);
+* **AutoETS** picks an exponential-smoothing model (error, trend and seasonality types);
+* **AutoTheta** picks a Theta model, a strong benchmark in forecasting competitions.
 """
 
 from __future__ import annotations
@@ -13,14 +20,14 @@ from typing import Any, Self
 import numpy as np
 import pandas as pd
 
-from bev_ml_forecast.models.forecaster_protocol import (
+from bev_ml_forecast.models.model_interface import (
     DEFAULT_QUANTILES,
     ForecastResult,
     future_months,
 )
 
 
-def _interval_level_of(quantile: float) -> int:
+def _interval_level_for_quantile(quantile: float) -> int:
     """Return the central-interval level (in percent) whose bound is ``quantile``.
 
     Args:
@@ -33,7 +40,7 @@ def _interval_level_of(quantile: float) -> int:
         ValueError: If the level is not a whole percentage, which statsforecast cannot compute.
 
     Example:
-        >>> _interval_level_of(0.025), _interval_level_of(0.9)
+        >>> _interval_level_for_quantile(0.025), _interval_level_for_quantile(0.9)
         (95, 80)
     """
     level = abs(1 - 2 * quantile) * 100
@@ -70,7 +77,9 @@ class StatsForecastModel:
         self.name = name
         self._make_model = make_model
         self._quantiles = tuple(sorted(quantiles))
-        self._levels = sorted({_interval_level_of(q) for q in self._quantiles if q != 0.5})
+        self._levels = sorted(
+            {_interval_level_for_quantile(q) for q in self._quantiles if q != 0.5}
+        )
         self._supports_exogenous = supports_exogenous
         self._model: Any = None
         self._history: pd.DatetimeIndex | None = None
@@ -113,12 +122,79 @@ class StatsForecastModel:
         x = None if future_exogenous is None else future_exogenous.to_numpy(dtype=float)
         raw = self._model.predict(h=horizon, X=x, level=self._levels or None)
         months = future_months(self._history, horizon)
-        mean = pd.Series(raw["mean"], index=months, name=self.name)
+        # Some models (e.g. AutoARIMA) return pandas objects with their own 0..h-1 index; plain
+        # arrays keep pandas from aligning them with the month index (which would give NaN).
+        values = {key: np.asarray(array, dtype=float) for key, array in raw.items()}
+        mean = pd.Series(values["mean"], index=months, name=self.name)
         columns = {}
         for q in self._quantiles:
             if q == 0.5:
-                columns[q] = raw["mean"]
+                columns[q] = values["mean"]
             else:
                 side = "lo" if q < 0.5 else "hi"
-                columns[q] = raw[f"{side}-{_interval_level_of(q)}"]
+                columns[q] = values[f"{side}-{_interval_level_for_quantile(q)}"]
         return ForecastResult(self.name, mean, pd.DataFrame(columns, index=months))
+
+
+MONTHS_PER_YEAR = 12
+
+
+def auto_arima_model(
+    season_length: int = MONTHS_PER_YEAR, quantiles: Sequence[float] = DEFAULT_QUANTILES
+) -> StatsForecastModel:
+    """Create an AutoARIMA model that selects its SARIMA orders on the training data.
+
+    Args:
+        season_length: Number of months per season.
+        quantiles: Quantile levels of the forecast.
+
+    Returns:
+        An unfitted forecaster named ``"auto_arima"``; it accepts exogenous regressors.
+    """
+    # statsforecast is imported lazily: importing it compiles numba code, which takes seconds.
+    from statsforecast.models import AutoARIMA
+
+    return StatsForecastModel(
+        "auto_arima",
+        lambda: AutoARIMA(season_length=season_length),
+        quantiles=quantiles,
+        supports_exogenous=True,
+    )
+
+
+def auto_ets_model(
+    season_length: int = MONTHS_PER_YEAR, quantiles: Sequence[float] = DEFAULT_QUANTILES
+) -> StatsForecastModel:
+    """Create an AutoETS model that selects its exponential-smoothing type on the training data.
+
+    Args:
+        season_length: Number of months per season.
+        quantiles: Quantile levels of the forecast.
+
+    Returns:
+        An unfitted forecaster named ``"auto_ets"``.
+    """
+    from statsforecast.models import AutoETS
+
+    return StatsForecastModel(
+        "auto_ets", lambda: AutoETS(season_length=season_length), quantiles=quantiles
+    )
+
+
+def auto_theta_model(
+    season_length: int = MONTHS_PER_YEAR, quantiles: Sequence[float] = DEFAULT_QUANTILES
+) -> StatsForecastModel:
+    """Create an AutoTheta model that selects its Theta variant on the training data.
+
+    Args:
+        season_length: Number of months per season.
+        quantiles: Quantile levels of the forecast.
+
+    Returns:
+        An unfitted forecaster named ``"auto_theta"``.
+    """
+    from statsforecast.models import AutoTheta
+
+    return StatsForecastModel(
+        "auto_theta", lambda: AutoTheta(season_length=season_length), quantiles=quantiles
+    )

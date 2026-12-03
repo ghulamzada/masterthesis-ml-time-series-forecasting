@@ -1,0 +1,39 @@
+# Extended mode: Germany's BEV share 2017-01 to today (thesis data + KBA FZ28), evaluated on
+# rolling 6-month forecasts over the last 24 months. Nothing in the test period is used for tuning.
+name: germany_model_comparison
+description: Baselines, statistical models and subsidy-policy events on the KBA-extended series.
+dataset: germany
+evaluation:
+  method: rolling
+  horizon: 6
+  test_months: 24
+  step: 1
+models:
+  - name: drift
+    type: drift
+  - name: auto_ets
+    type: auto_ets
+  - name: sarima_thesis_orders_policy
+    type: sarima
+    params:
+      order: [3, 2, 1]
+      seasonal_order: [1, 0, 0, 12]
+    policy_events: true
+  - name: auto_arima_policy
+    type: auto_arima
+    policy_events: true
+  - name: bass_diffusion
+    type: bass_diffusion
+    params:
+      seasonal: true
+      n_bootstrap: 100
+  # Needs the optional dependencies (`uv sync --extra foundation`); uncomment to include.
+  # - name: chronos_2
+  #   type: chronos
+tuning:
+  model: sarima_thesis_orders_policy
+  method: grid
+  search_space: small_sarima
+  selection: validation
+  validation_folds: 6
+  validation_step: 3

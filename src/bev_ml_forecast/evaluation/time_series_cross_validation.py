@@ -7,18 +7,29 @@ a far more reliable error estimate than one six-month test set. The thesis' **ho
 special case with a single origin, six months before the end of the data.
 
 Only data up to the origin is ever passed to ``fit``, so no fold can see its own test months.
+
+Models with **exogenous series** (e.g. other countries) get them for the training months. How a
+model obtains their values for the forecast months is an explicit choice (:data:`FutureExogenous`):
+not at all (DeepAR treats them as related series), the actual values (the thesis' SARIMAX test, an
+oracle that is not available in practice), or an estimate computed from the training data only.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from typing import Literal
 
 import pandas as pd
 from joblib import Parallel, delayed
 
 from bev_ml_forecast.evaluation.forecast_metrics import DEFAULT_INTERVAL_LEVELS, score_forecast
-from bev_ml_forecast.models.forecaster_protocol import Forecaster, ForecastResult
+from bev_ml_forecast.models.model_interface import Forecaster, ForecastResult
+
+# How a fold's forecast gets the exogenous values of its test months: "none" (the model needs
+# none), "actual" (the observed values; an oracle) or a function that estimates them from the
+# training target, the training exogenous data and the horizon.
+FutureExogenous = Literal["none", "actual"] | Callable[[pd.Series, pd.DataFrame, int], pd.DataFrame]
 
 
 @dataclass(frozen=True)
@@ -33,11 +44,11 @@ class BacktestFold:
     train_end: int
     horizon: int
 
-    def split(self, y: pd.Series) -> tuple[pd.Series, pd.Series]:
-        """Split a series into the training and test part of this fold.
+    def split[T: (pd.Series, pd.DataFrame)](self, y: T) -> tuple[T, T]:
+        """Split a series (or a frame of series) into the training and test part of this fold.
 
         Args:
-            y: The full series.
+            y: The full series or frame, indexed by month.
 
         Returns:
             The training part (all months before the origin) and the test part.
@@ -45,7 +56,7 @@ class BacktestFold:
         return y.iloc[: self.train_end], y.iloc[self.train_end : self.train_end + self.horizon]
 
 
-def rolling_origin_folds(
+def make_rolling_origin_folds(
     n_observations: int,
     *,
     horizon: int,
@@ -74,7 +85,10 @@ def rolling_origin_folds(
         ValueError: If an argument is not positive or the series is too short for one fold.
 
     Example:
-        >>> [f.train_end for f in rolling_origin_folds(20, horizon=6, min_train_size=10, step=2)]
+        >>> [
+        ...     f.train_end
+        ...     for f in make_rolling_origin_folds(20, horizon=6, min_train_size=10, step=2)
+        ... ]
         [10, 12, 14]
     """
     if min(horizon, min_train_size, step) < 1 or (max_folds is not None and max_folds < 1):
@@ -90,7 +104,7 @@ def rolling_origin_folds(
     return folds if max_folds is None else folds[-max_folds:]
 
 
-def holdout_fold(n_observations: int, horizon: int) -> BacktestFold:
+def make_holdout_fold(n_observations: int, horizon: int) -> BacktestFold:
     """Create the thesis' holdout split: the last ``horizon`` months are the test set.
 
     Args:
@@ -104,7 +118,7 @@ def holdout_fold(n_observations: int, horizon: int) -> BacktestFold:
         ValueError: If ``horizon`` does not leave at least one training month.
 
     Example:
-        >>> holdout_fold(69, 6)
+        >>> make_holdout_fold(69, 6)
         BacktestFold(train_end=63, horizon=6)
     """
     if not 0 < horizon < n_observations:
@@ -134,33 +148,78 @@ class BacktestResult:
         return self.fold_scores.mean(axis=0).rename(self.model_name)
 
 
-def _run_fold(
+@dataclass(frozen=True)
+class _BacktestSettings:
+    """Settings shared by all folds of one backtest (see :func:`run_backtest`)."""
+
+    season_length: int
+    interval_levels: Sequence[float]
+    clip_range: tuple[float, float] | None
+    future_exogenous: FutureExogenous
+
+
+def _fit_and_forecast_fold(
+    forecaster: Forecaster,
+    train: pd.Series,
+    fold: BacktestFold,
+    exogenous: pd.DataFrame | None,
+    future_exogenous: FutureExogenous,
+) -> ForecastResult:
+    """Fit a model on a fold's training data and forecast its test months.
+
+    Args:
+        forecaster: An unfitted model.
+        train: The fold's training target.
+        fold: The fold.
+        exogenous: The exogenous series over the full period, or ``None``.
+        future_exogenous: How the forecast gets the exogenous values of the test months.
+
+    Returns:
+        The forecast of the fold's test months.
+    """
+    if exogenous is None:
+        return forecaster.fit(train).predict(fold.horizon)
+    train_exogenous, test_exogenous = fold.split(exogenous)
+    forecaster.fit(train, train_exogenous)
+    if future_exogenous == "none":
+        return forecaster.predict(fold.horizon)
+    if future_exogenous == "actual":
+        return forecaster.predict(fold.horizon, test_exogenous)
+    estimate = future_exogenous(train, train_exogenous, fold.horizon)
+    return forecaster.predict(fold.horizon, estimate)
+
+
+def _evaluate_fold(
     make_forecaster: Callable[[], Forecaster],
     y: pd.Series,
+    exogenous: pd.DataFrame | None,
     fold: BacktestFold,
-    season_length: int,
-    interval_levels: Sequence[float],
-    clip_range: tuple[float, float] | None,
+    settings: _BacktestSettings,
 ) -> tuple[str, pd.DataFrame, dict[str, float]]:
     """Fit a fresh model on one fold, forecast its test months and score the forecast.
 
     Args:
         make_forecaster: Creates an unfitted model.
         y: The full series.
+        exogenous: The exogenous series over the full period, or ``None``.
         fold: The fold to evaluate.
-        season_length: Season length of the MASE.
-        interval_levels: Central intervals whose coverage is scored.
-        clip_range: Valid value range of the forecasts, or ``None`` to keep them unchanged.
+        settings: Scoring and exogenous settings of the backtest.
 
     Returns:
         The model name, the fold's forecast rows and its scores.
     """
     train, test = fold.split(y)
-    forecast: ForecastResult = make_forecaster().fit(train).predict(fold.horizon)
-    if clip_range is not None:
-        forecast = forecast.clip(*clip_range)
+    forecast = _fit_and_forecast_fold(
+        make_forecaster(), train, fold, exogenous, settings.future_exogenous
+    )
+    if settings.clip_range is not None:
+        forecast = forecast.clip(*settings.clip_range)
     scores = score_forecast(
-        test, forecast, train, season_length=season_length, interval_levels=interval_levels
+        test,
+        forecast,
+        train,
+        season_length=settings.season_length,
+        interval_levels=settings.interval_levels,
     )
     rows = pd.DataFrame(
         {
@@ -180,6 +239,8 @@ def run_backtest(
     y: pd.Series,
     folds: Sequence[BacktestFold],
     *,
+    exogenous: pd.DataFrame | None = None,
+    future_exogenous: FutureExogenous = "none",
     season_length: int = 12,
     interval_levels: Sequence[float] = DEFAULT_INTERVAL_LEVELS,
     clip_range: tuple[float, float] | None = (0.0, 100.0),
@@ -192,7 +253,11 @@ def run_backtest(
     Args:
         make_forecaster: Creates an unfitted model, e.g. :func:`seasonal_naive_model`.
         y: The full monthly series.
-        folds: The folds to evaluate (see :func:`rolling_origin_folds` and :func:`holdout_fold`).
+        folds: The folds to evaluate (see :func:`make_rolling_origin_folds` and :func:`make_holdout_fold`).
+        exogenous: Exogenous series with the same index as ``y``, passed to ``fit`` for the
+            training months.
+        future_exogenous: How forecasts get the exogenous values of the test months (see
+            :data:`FutureExogenous`); only used with ``exogenous``.
         season_length: Season length of the MASE.
         interval_levels: Central intervals whose coverage is scored.
         clip_range: Valid value range; forecasts are clipped to it before scoring. The default
@@ -203,15 +268,18 @@ def run_backtest(
         The forecasts and scores of all folds.
 
     Raises:
-        ValueError: If ``folds`` is empty or a fold reaches beyond the end of ``y``.
+        ValueError: If ``folds`` is empty, a fold reaches beyond the end of ``y``, or
+            ``exogenous`` does not have the same index as ``y``.
     """
     if not folds:
         raise ValueError("A backtest needs at least one fold.")
     if any(fold.train_end + fold.horizon > len(y) for fold in folds):
         raise ValueError("A fold's test window reaches beyond the end of the series.")
+    if exogenous is not None and not exogenous.index.equals(y.index):
+        raise ValueError("exogenous must have the same index as y.")
+    settings = _BacktestSettings(season_length, interval_levels, clip_range, future_exogenous)
     outcomes = Parallel(n_jobs=n_jobs)(
-        delayed(_run_fold)(make_forecaster, y, fold, season_length, interval_levels, clip_range)
-        for fold in folds
+        delayed(_evaluate_fold)(make_forecaster, y, exogenous, fold, settings) for fold in folds
     )
     model_name = outcomes[0][0]
     forecasts = pd.concat([rows for _, rows, _ in outcomes], ignore_index=True)

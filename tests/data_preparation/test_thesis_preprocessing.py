@@ -1,17 +1,17 @@
-"""Tests of the thesis' data preparation steps in :mod:`bev_ml_forecast.data.preprocessing`."""
+"""Tests of the thesis' data preparation steps in :mod:`bev_ml_forecast.data_preparation.thesis_preprocessing`."""
 
 from __future__ import annotations
 
 import pandas as pd
 import pytest
 
-from bev_ml_forecast.data.loaders import (
+from bev_ml_forecast.data_preparation.dataset_loaders import (
     find_share_violations,
     load_thesis_multivariate,
     load_thesis_univariate,
     to_monthly_index,
 )
-from bev_ml_forecast.data.preprocessing import (
+from bev_ml_forecast.data_preparation.thesis_preprocessing import (
     apply_thesis_outlier_fixes,
     replace_with_neighbour_mean,
     select_countries_above_mean_share,

@@ -1,11 +1,11 @@
-"""Tests of the EAFO data reduction in :mod:`bev_ml_forecast.data.eafo_registrations`."""
+"""Tests of the EAFO data reduction in :mod:`bev_ml_forecast.data_preparation.eafo_registrations`."""
 
 from __future__ import annotations
 
 import pandas as pd
 import pytest
 
-from bev_ml_forecast.data.eafo_registrations import (
+from bev_ml_forecast.data_preparation.eafo_registrations import (
     compute_bev_shares,
     eafo_counts_from_sheets,
     load_eafo_counts,

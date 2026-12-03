@@ -1,4 +1,4 @@
-"""Tests of the KBA FZ28 parser and downloader in :mod:`bev_ml_forecast.data.kba_registrations`.
+"""Tests of the KBA FZ28 parser and downloader in :mod:`bev_ml_forecast.data_preparation.kba_registrations`.
 
 Downloads are tested against :class:`FakeKbaServer`, an in-memory stand-in for the KBA website,
 so only the test marked ``online`` needs network access.
@@ -14,7 +14,7 @@ import httpx
 import pandas as pd
 import pytest
 
-from bev_ml_forecast.data import kba_registrations
+from bev_ml_forecast.data_preparation import kba_registrations
 
 Fz28Factory = Callable[..., Path]
 

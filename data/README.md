@@ -11,14 +11,14 @@ rounded to two decimals.
 |---|---|---|---|
 | `raw/thesis/Univariate_BEV_PKW_Dataset.csv` | BEV share of new passenger-car registrations in Germany (column `Batterieelektrisch`), exactly as used in the thesis | 2017-01 – 2022-09 (69 months) | Kraftfahrt-Bundesamt (KBA); values match the KBA statistics FZ10/FZ28 |
 | `raw/thesis/01_Multivariate_BEV_PKW_Dataset.csv` | BEV share of new M1 registrations in 33 European countries (EU-27 plus Iceland, Liechtenstein, Norway, Switzerland, Turkey and the United Kingdom), exactly as used in the thesis | 2020-01 – 2022-05 (29 months) | EAFO, derived from `raw/eafo/` |
-| `raw/eafo/eafo_passenger_car_registrations.csv` | Monthly BEV and total M1 registrations per country (long format: `month, country, bev_registrations, total_registrations`) | 2020-01 – 2022-05, 33 countries | EAFO Excel exports, reduced with `bev_ml_forecast.data.eafo_registrations` |
+| `raw/eafo/eafo_passenger_car_registrations.csv` | Monthly BEV and total M1 registrations per country (long format: `month, country, bev_registrations, total_registrations`) | 2020-01 – 2022-05, 33 countries | EAFO Excel exports, reduced with `bev_ml_forecast.data_preparation.eafo_registrations` |
 | `raw/kba/kba_passenger_car_registrations.csv` | New passenger-car registrations per month, in total and battery-electric (`month, total_registrations, bev_registrations, source_file`) | 2021-01 – latest (2026-10) | KBA statistic **FZ28**, sheet `FZ 28.1`, row "Personenkraftwagen" |
 | `processed/germany_bev_share_monthly.csv` | **Germany's BEV share, 2017 to today** (`month, bev_share_pct, bev_registrations, total_registrations, source`): KBA FZ28 wherever available, the thesis dataset elsewhere | 2017-01 – latest (118 months) | built from the two files above |
 | `external/` | Download cache for source workbooks (git-ignored) | | |
 
 The shares in `01_Multivariate_BEV_PKW_Dataset.csv` are reproduced **exactly** from
 `eafo_passenger_car_registrations.csv` by
-`bev_ml_forecast.data.eafo_registrations.compute_bev_shares`. The KBA FZ28 shares equal the
+`bev_ml_forecast.data_preparation.eafo_registrations.compute_bev_shares`. The KBA FZ28 shares equal the
 thesis dataset in **all 21 overlapping months** (2021-01 – 2022-09). Building the processed series
 fails if any overlapping month disagrees.
 
@@ -31,7 +31,7 @@ fails if any overlapping month disagrees.
   minimum of Germany's series) are kept: Germany as the target, plus 20 other countries. The last
   6 months (2021-12 – 2022-05) are the test set; the 23 months before them are the training set.
 
-These steps are implemented in `bev_ml_forecast.data.preprocessing`.
+These steps are implemented in `bev_ml_forecast.data_preparation.thesis_preprocessing`.
 
 ## Updating and checking the data
 

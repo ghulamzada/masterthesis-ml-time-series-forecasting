@@ -162,7 +162,7 @@ def load_thesis_multivariate(paths: ProjectPaths | None = None) -> pd.DataFrame:
 
     The data covers 2020-01 to 2022-05. The values are returned unchanged, including the known
     EAFO anomaly for Ireland in 2021-12 (111.32 %); the thesis fixes it during preprocessing (see
-    :func:`bev_ml_forecast.data.preprocessing.apply_thesis_outlier_fixes`). Range checks are
+    :func:`bev_ml_forecast.data_preparation.thesis_preprocessing.apply_thesis_outlier_fixes`). Range checks are
     therefore left to the caller; this loader only rejects gaps and missing values.
 
     Args:
@@ -189,7 +189,7 @@ def load_germany_series(paths: ProjectPaths | None = None) -> pd.DataFrame:
     """Load Germany's monthly BEV share from 2017-01 to the latest KBA publication.
 
     The file is built by ``bev-ml-forecast data build`` (see
-    :func:`bev_ml_forecast.data.germany_bev_share.build_germany_series`). Months are validated and
+    :func:`bev_ml_forecast.data_preparation.germany_bev_share.build_germany_series`). Months are validated and
     every share must lie between 0 and 100 %.
 
     Args:

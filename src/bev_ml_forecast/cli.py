@@ -4,6 +4,9 @@ Commands:
 
 * ``bev-ml-forecast version`` prints the package version.
 * ``bev-ml-forecast data update|build|build-eafo|validate`` maintains the datasets in ``data/``.
+* ``bev-ml-forecast backtest|tune|forecast CONFIG`` runs an experiment configuration (see
+  ``configs/``); results go to ``results/<experiment>/<command>_<time>/``.
+* ``bev-ml-forecast reproduce`` re-runs the thesis experiments and compares them with the thesis.
 
 The CLI is built with Typer. Every command passes its ``--help`` text explicitly (``help=...``),
 so the Google-style docstrings below can document arguments without cluttering the help output.
@@ -11,17 +14,19 @@ so the Google-style docstrings below can document arguments without cluttering t
 
 from __future__ import annotations
 
-from collections.abc import Callable
+import json
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Annotated
 
 import pandas as pd
 import typer
+import yaml
 
 from bev_ml_forecast import __version__
-from bev_ml_forecast.data import eafo_registrations, kba_registrations
-from bev_ml_forecast.data.germany_bev_share import build_germany_series, save_germany_series
-from bev_ml_forecast.data.loaders import (
+from bev_ml_forecast.data_preparation import eafo_registrations, kba_registrations
+from bev_ml_forecast.data_preparation.dataset_loaders import (
     EAFO_COUNTS_FILE,
     GERMANY_SERIES_FILE,
     KBA_EXTRACT_FILE,
@@ -32,8 +37,20 @@ from bev_ml_forecast.data.loaders import (
     load_thesis_univariate,
     to_monthly_index,
 )
-from bev_ml_forecast.data.preprocessing import THESIS_OUTLIER_FIXES
+from bev_ml_forecast.data_preparation.germany_bev_share import (
+    build_germany_series,
+    save_germany_series,
+)
+from bev_ml_forecast.data_preparation.thesis_preprocessing import THESIS_OUTLIER_FIXES
+from bev_ml_forecast.experiment_config import load_experiment_config
+from bev_ml_forecast.experiment_runner import (
+    forecast_with_experiment_model,
+    run_experiment_backtest,
+    run_experiment_tuning,
+)
+from bev_ml_forecast.models.policy_event_regressors import load_policy_events
 from bev_ml_forecast.project_paths import ProjectPaths, get_paths
+from bev_ml_forecast.run_metadata import collect_run_metadata, write_run_metadata
 
 # The top-level command group and its "data" sub-group.
 app = typer.Typer(
@@ -101,7 +118,7 @@ def _build_germany_series_from_raw_data(paths: ProjectPaths) -> pd.DataFrame:
     """Build Germany's monthly BEV series from the committed raw data.
 
     Loads the thesis dataset (2017-01 to 2022-09) and the KBA FZ28 extract (2021-01 onwards) and
-    combines them with :func:`bev_ml_forecast.data.germany_bev_share.build_germany_series`.
+    combines them with :func:`bev_ml_forecast.data_preparation.germany_bev_share.build_germany_series`.
 
     Args:
         paths: The project paths to read the raw data from.
@@ -213,7 +230,7 @@ def data_build_eafo(
 
     Both workbooks are reduced to a long table of monthly BEV and total M1 (passenger-car)
     registrations per country (see
-    :func:`bev_ml_forecast.data.eafo_registrations.read_eafo_exports`). The table is written to
+    :func:`bev_ml_forecast.data_preparation.eafo_registrations.read_eafo_exports`). The table is written to
     ``data/raw/eafo/eafo_passenger_car_registrations.csv``.
 
     Args:
@@ -257,7 +274,7 @@ def _check_thesis_multivariate(paths: ProjectPaths) -> str:
     """Check the thesis' multivariate dataset (33 countries, 2020-01 to 2022-05).
 
     A share outside 0-100 % is only accepted if it is a known anomaly that the thesis
-    preprocessing fixes (:data:`~bev_ml_forecast.data.preprocessing.THESIS_OUTLIER_FIXES`, i.e.
+    preprocessing fixes (:data:`~bev_ml_forecast.data_preparation.thesis_preprocessing.THESIS_OUTLIER_FIXES`, i.e.
     Ireland in 2021-12). Any other violation fails the check.
 
     Args:
@@ -385,4 +402,247 @@ def data_validate() -> None:
             typer.echo(f"[FAIL] {name}: {error}", err=True)
     # A non-zero exit code signals the failure to the shell and to CI.
     if failures:
+        raise typer.Exit(code=1)
+
+
+# --- Experiments -----------------------------------------------------------------------------------
+
+ConfigArgument = Annotated[
+    Path,
+    typer.Argument(
+        help="Experiment configuration (YAML), e.g. configs/thesis_reproduction/sarima_univariate.yaml.",
+        exists=True,
+        dir_okay=False,
+    ),
+]
+
+
+@contextmanager
+def _report_usage_errors() -> Iterator[None]:
+    """Turn configuration mistakes into a short message and exit code 2 instead of a traceback.
+
+    Raises:
+        typer.Exit: With exit code 2 if a ``ValueError`` or ``KeyError`` (e.g. an unknown model
+            name or an invalid scenario) is raised inside the block.
+    """
+    try:
+        yield
+    except (ValueError, KeyError) as error:
+        typer.echo(f"Error: {error}", err=True)
+        raise typer.Exit(code=2) from error
+
+
+def _results_directory(paths: ProjectPaths, experiment: str, command: str) -> Path:
+    """Return a new, time-stamped results directory such as ``results/x/backtest_20261203-1015``."""
+    stamp = pd.Timestamp.now().strftime("%Y%m%d-%H%M%S")
+    return paths.results / experiment / f"{command}_{stamp}"
+
+
+def _save_run(
+    directory: Path, config_path: Path, command: str, tables: dict[str, pd.DataFrame]
+) -> None:
+    """Write result tables, a copy of the configuration and the run metadata.
+
+    Args:
+        directory: The results directory.
+        config_path: The configuration file that was run.
+        command: The command line that produced the results.
+        tables: File name (without ``.csv``) to table.
+    """
+    paths = get_paths()
+    config_text = config_path.read_text(encoding="utf-8")
+    write_run_metadata(directory, collect_run_metadata(paths.root, command, config_text))
+    (directory / "config.yaml").write_text(config_text, encoding="utf-8")
+    for name, table in tables.items():
+        table.to_csv(directory / f"{name}.csv")
+    typer.echo(f"Results: {_display_path(directory, paths)}")
+
+
+_SCORE_COLUMNS = ["rmse", "rmse_sd", "mae", "mase", "coverage_80", "coverage_95", "seeds"]
+
+
+@app.command(help="Evaluate the models of an experiment on its test folds.")
+def backtest(
+    config_path: ConfigArgument,
+    models: Annotated[
+        list[str] | None, typer.Option("--model", help="Only this model (repeatable).")
+    ] = None,
+    n_jobs: Annotated[int, typer.Option(help="Folds fitted in parallel (-1: all cores).")] = -1,
+) -> None:
+    """Evaluate the models of an experiment on its test folds and save the results.
+
+    Args:
+        config_path: The experiment configuration.
+        models: Names of the models to evaluate (default: all).
+        n_jobs: Number of folds fitted in parallel.
+    """
+    with _report_usage_errors():
+        config = load_experiment_config(config_path)
+        outcome = run_experiment_backtest(config, models=models, n_jobs=n_jobs)
+    columns = [c for c in _SCORE_COLUMNS if c in outcome.scores]
+    typer.echo(
+        f"{config.name}: {config.evaluation.method} evaluation, horizon {config.evaluation.horizon}"
+    )
+    typer.echo(outcome.scores[columns].round(3).to_string())
+    _save_run(
+        _results_directory(get_paths(), config.name, "backtest"),
+        config_path,
+        f"backtest {config_path}",
+        {
+            "scores": outcome.scores,
+            "fold_scores": outcome.fold_scores,
+            "forecasts": outcome.forecasts,
+        },
+    )
+
+
+@app.command(help="Tune the hyperparameters of the model named in the experiment's tuning section.")
+def tune(
+    config_path: ConfigArgument,
+    n_jobs: Annotated[int, typer.Option(help="Grid candidates in parallel (-1: all cores).")] = -1,
+) -> None:
+    """Tune a model as configured, then score the chosen settings once on the test folds.
+
+    Args:
+        config_path: The experiment configuration with a ``tuning`` section.
+        n_jobs: Number of grid candidates evaluated in parallel.
+    """
+    with _report_usage_errors():
+        config = load_experiment_config(config_path)
+        outcome = run_experiment_tuning(config, n_jobs=n_jobs)
+    tuning = config.tuning
+    assert tuning is not None  # run_experiment_tuning has already checked this
+    if tuning.selection == "test":
+        typer.echo(
+            "Note: selected on the test months (thesis procedure); the test score is optimistic."
+        )
+    typer.echo(
+        f"{outcome.model_name}: best {tuning.method} candidate, selection score {outcome.selection_score:.4f}"
+    )
+    typer.echo("params (paste into the configuration):")
+    typer.echo(
+        yaml.safe_dump(
+            {"params": outcome.best_params}, sort_keys=False, default_flow_style=None
+        ).rstrip()
+    )
+    test = outcome.test_scores
+    typer.echo(f"test: RMSE {test['rmse']:.4f}, MAE {test['mae']:.4f}")
+    directory = _results_directory(get_paths(), config.name, "tune")
+    _save_run(directory, config_path, f"tune {config_path}", {"candidates": outcome.candidates})
+    (directory / "best_params.yaml").write_text(
+        yaml.safe_dump(
+            {"model": outcome.model_name, "params": outcome.best_params}, sort_keys=False
+        ),
+        encoding="utf-8",
+    )
+
+
+@app.command(help="Fit a model on all data and forecast; optionally a 'what if' scenario.")
+def forecast(
+    config_path: ConfigArgument,
+    model: Annotated[str, typer.Option(help="Name of the model in the configuration.")],
+    horizon: Annotated[
+        int | None, typer.Option(help="Months to forecast (default: the evaluation horizon).")
+    ] = None,
+    scenario: Annotated[
+        Path | None,
+        typer.Option(
+            help="Scenario events (YAML, e.g. configs/what_if_scenarios/subsidy_end_2027.yaml).",
+            exists=True,
+            dir_okay=False,
+        ),
+    ] = None,
+) -> None:
+    """Fit a model on all available data and forecast the next months.
+
+    With ``--scenario``, the model must use policy events; the output then also shows the
+    scenario forecast and its difference from the baseline forecast.
+
+    Args:
+        config_path: The experiment configuration.
+        model: Name of the model to use.
+        horizon: Months to forecast.
+        scenario: YAML file with hypothetical events.
+    """
+    with _report_usage_errors():
+        config = load_experiment_config(config_path)
+        events = load_policy_events(scenario) if scenario is not None else []
+        table = forecast_with_experiment_model(
+            config, model, horizon=horizon, scenario_events=events
+        )
+    shown = [
+        c
+        for c in ("mean", "q0.1", "q0.9", "q0.025", "q0.975", "scenario_mean", "scenario_effect")
+        if c in table
+    ]
+    typer.echo(f"{config.name} / {model}: forecast in % BEV share (q: quantiles)")
+    typer.echo(table[shown].round(2).to_string())
+    command = f"forecast {config_path} --model {model}" + (
+        f" --scenario {scenario}" if scenario else ""
+    )
+    _save_run(
+        _results_directory(get_paths(), config.name, "forecast"),
+        config_path,
+        command,
+        {"forecast": table},
+    )
+
+
+# Thesis experiment -> (model to compare, key of its test RMSE in reports/thesis_2022/metrics.json).
+_THESIS_EXPERIMENTS = {
+    "sarima_univariate": ("sarima", "test_rmse"),
+    "sarimax_multivariate": ("sarimax", "test_rmse"),
+    "deepar_univariate": ("deepar", "test_rmse"),
+    "deepar_multivariate": ("deepar_global", "test_rmse_germany"),
+}
+
+
+@app.command(
+    help="Re-run the thesis experiments (configs/thesis_reproduction/) and compare with the thesis."
+)
+def reproduce(
+    skip_deepar: Annotated[
+        bool, typer.Option(help="Skip DeepAR (about 5 minutes on a CPU).")
+    ] = False,
+) -> None:
+    """Re-run the four thesis experiments and compare their test RMSE with the thesis.
+
+    SARIMA and SARIMAX must match the thesis exactly. DeepAR ran on MXNet in the thesis and runs
+    on PyTorch here, so its numbers differ; they are shown for reference.
+
+    Args:
+        skip_deepar: Skip the two DeepAR experiments.
+
+    Raises:
+        typer.Exit: With exit code 1 if SARIMA or SARIMAX deviate from the thesis.
+    """
+    paths = get_paths()
+    thesis = json.loads((paths.reports / "thesis_2022" / "metrics.json").read_text())["models"]
+    rows, failed = [], False
+    for experiment, (model, key) in _THESIS_EXPERIMENTS.items():
+        is_deepar = experiment.startswith("deepar")
+        if skip_deepar and is_deepar:
+            continue
+        config = load_experiment_config(
+            paths.configs / "thesis_reproduction" / f"{experiment}.yaml"
+        )
+        scores = run_experiment_backtest(config, models=[model]).scores.loc[model]
+        expected = float(thesis[experiment][key])
+        # The thesis reports RMSEs rounded to 3-4 decimals; SARIMA(X) must match to that precision.
+        matches = abs(scores["rmse"] - expected) < 5e-4
+        failed |= not is_deepar and not matches
+        status = (
+            "match"
+            if matches
+            else ("backend change (MXNet -> PyTorch)" if is_deepar else "MISMATCH")
+        )
+        spread = (
+            f" ± {scores['rmse_sd']:.3f}"
+            if "rmse_sd" in scores and pd.notna(scores["rmse_sd"])
+            else ""
+        )
+        rows.append((experiment, f"{expected:.4f}", f"{scores['rmse']:.4f}{spread}", status))
+    table = pd.DataFrame(rows, columns=["experiment", "thesis RMSE", "reproduced RMSE", "status"])
+    typer.echo(table.to_string(index=False))
+    if failed:
         raise typer.Exit(code=1)

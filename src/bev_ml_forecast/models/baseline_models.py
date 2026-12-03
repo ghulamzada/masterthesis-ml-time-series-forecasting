@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from bev_ml_forecast.models.forecaster_protocol import DEFAULT_QUANTILES
+from bev_ml_forecast.models.model_interface import DEFAULT_QUANTILES
 from bev_ml_forecast.models.statsforecast_models import StatsForecastModel
 
 MONTHS_PER_YEAR = 12
@@ -66,7 +66,7 @@ def drift_model(quantiles: Sequence[float] = DEFAULT_QUANTILES) -> StatsForecast
     return StatsForecastModel("drift", RandomWalkWithDrift, quantiles=quantiles)
 
 
-def baseline_models(season_length: int = MONTHS_PER_YEAR) -> list[StatsForecastModel]:
+def all_baseline_models(season_length: int = MONTHS_PER_YEAR) -> list[StatsForecastModel]:
     """Create all three baselines with the default quantiles.
 
     Args:

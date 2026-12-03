@@ -1,11 +1,11 @@
-"""Tests of the dataset loaders and validation helpers in :mod:`bev_ml_forecast.data.loaders`."""
+"""Tests of the dataset loaders and validation helpers in :mod:`bev_ml_forecast.data_preparation.dataset_loaders`."""
 
 from __future__ import annotations
 
 import pandas as pd
 import pytest
 
-from bev_ml_forecast.data.loaders import (
+from bev_ml_forecast.data_preparation.dataset_loaders import (
     TARGET,
     DataValidationError,
     find_share_violations,

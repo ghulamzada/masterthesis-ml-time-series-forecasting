@@ -1,0 +1,106 @@
+# German federal purchase subsidies for battery-electric passenger cars (BEV), as model regressors.
+# Read by bev_ml_forecast.models.policy_event_regressors.
+#
+# Fields:
+#   name        unique identifier of the event
+#   regressor   regressor column; events with the same regressor share one coefficient
+#   kind        step  = 1 from `month` on (lasting change of the subsidy level)
+#               pulse = 1 only in `month` (one-off reaction, e.g. buyers registering early)
+#   month       first month the event affects new registrations (YYYY-MM-01)
+#   announced   date from which the event was publicly known; forecasts only use events announced
+#               by their origin. Where the first announcement could not be verified, this is the
+#               date of the official publication (conservative: never earlier than provably known).
+#   source      official source
+#
+# Dates verified 2026-12-02 against the Bundesanzeiger (BAnz), BAFA and BMUKN.
+# Not included (fleet/tax measures with gradual effects, enactment dates not verified): the 75 %
+# first-year depreciation for business BEVs (Jul 2025 - Dec 2027), the 0.25 % company-car rule and
+# the vehicle-tax exemption for BEVs.
+
+events:
+  - name: innovation_premium
+    regressor: innovation_premium
+    kind: step
+    month: 2020-07-01
+    announced: 2020-06-03
+    description: >-
+      Federal share of the Umweltbonus doubled (BEV up to EUR 40k net: EUR 6,000 federal + EUR 3,000
+      manufacturer). Applies retroactively to cars registered after 3 June 2020; July 2020 is the
+      first full month (guideline in force 8 July 2020).
+    source: https://www.bundesanzeiger.de (BAnz AT 07.07.2020 B2)
+
+  - name: pull_forward_before_subsidy_cut_2023
+    regressor: pull_forward_before_subsidy_change
+    kind: pulse
+    month: 2022-12-01
+    announced: 2022-12-09
+    description: >-
+      Buyers registered early to apply under the old, higher subsidy before the cut on 1 January
+      2023 (BEV share 33.2 %).
+    source: https://www.bundesanzeiger.de (BAnz AT 09.12.2022 B1)
+
+  - name: subsidy_cut_2023
+    regressor: subsidy_cut_2023
+    kind: step
+    month: 2023-01-01
+    announced: 2022-12-09
+    description: >-
+      End of the Innovationsprämie and new guideline for applications from 1 January 2023: federal
+      BEV share cut to EUR 4,500 (up to EUR 40k) / EUR 3,000 (EUR 40-65k); plug-in hybrids excluded.
+    source: https://www.bundesanzeiger.de (BAnz AT 09.12.2022 B1)
+
+  - name: dip_after_subsidy_cut_2023
+    regressor: dip_after_subsidy_change
+    kind: pulse
+    month: 2023-01-01
+    announced: 2022-12-09
+    description: Registrations pulled into December 2022 were missing in January 2023 (BEV share 10.1 %).
+    source: https://www.bundesanzeiger.de (BAnz AT 09.12.2022 B1)
+
+  - name: pull_forward_before_commercial_exclusion
+    regressor: pull_forward_before_subsidy_change
+    kind: pulse
+    month: 2023-08-01
+    announced: 2022-12-09
+    description: >-
+      Businesses registered early before they lost eligibility on 1 September 2023 (BEV share
+      31.7 %). The exclusion was already part of the guideline published in December 2022.
+    source: https://www.bundesanzeiger.de (BAnz AT 09.12.2022 B1, section 3)
+
+  - name: commercial_exclusion
+    regressor: commercial_exclusion
+    kind: step
+    month: 2023-09-01
+    announced: 2022-12-09
+    description: Only private persons can apply from 1 September 2023; businesses are excluded.
+    source: https://www.bundesanzeiger.de (BAnz AT 09.12.2022 B1, section 3)
+
+  - name: dip_after_commercial_exclusion
+    regressor: dip_after_subsidy_change
+    kind: pulse
+    month: 2023-09-01
+    announced: 2022-12-09
+    description: Registrations pulled into August 2023 were missing in September 2023 (BEV share 14.1 %).
+    source: https://www.bundesanzeiger.de (BAnz AT 09.12.2022 B1, section 3)
+
+  - name: subsidy_end
+    regressor: subsidy_end
+    kind: step
+    month: 2024-01-01
+    announced: 2023-12-16
+    description: >-
+      Abrupt end of the Umweltbonus: no applications from 18 December 2023 (announced on
+      16 December 2023, after the budget decision of 13 December). January 2024 is the first month
+      without any subsidy.
+    source: https://www.bafa.de/DE/Energie/Energieeffizienz/Elektromobilitaet/Neuen_Antrag_stellen/neuen_antrag_stellen_node.html
+
+  - name: subsidy_2026
+    regressor: subsidy_2026
+    kind: step
+    month: 2026-01-01
+    announced: 2026-01-19
+    description: >-
+      New income-tested E-Auto-Förderung for private households (BEV base rate EUR 3,000, EUR
+      1,500-6,000 with income and child top-ups) for cars registered from 1 January 2026
+      (retroactive). Key points published 19 January 2026; applications open since 19 May 2026.
+    source: https://www.bafa.de (E-Auto-Förderung 2026); BMUKN press release 002/26 (19.01.2026)

@@ -95,6 +95,19 @@ described in [`data/README.md`](data/README.md).
   grid search and [Optuna](https://optuna.org/) (TPE sampler, 100 trials).
 - **Evaluation:** RMSE on the last six months of each dataset, which equals the forecast horizon.
 
+**New models in this version** (not part of the thesis), with links to read up on them:
+
+- **Chronos** (Amazon): a pretrained neural network for time series. It learned from a large
+  collection of other series and forecasts new data without any training on it ("zero-shot").
+  [Code and documentation](https://github.com/amazon-science/chronos-forecasting) ·
+  papers: [Chronos](https://arxiv.org/abs/2403.07815) (2024),
+  [Chronos-2](https://arxiv.org/abs/2510.15821) (2025).
+- **Bass diffusion model**: a classic marketing model of how new products spread, as an S-curve
+  from innovators (*p*) and imitators (*q*) towards a saturation level (*m*).
+  [Overview (Wikipedia)](https://en.wikipedia.org/wiki/Bass_diffusion_model) ·
+  original paper: Bass, F. M. (1969), "A New Product Growth for Model Consumer Durables",
+  *Management Science* 15(5), 215–227, [doi:10.1287/mnsc.15.5.215](https://doi.org/10.1287/mnsc.15.5.215).
+
 ## Results of the thesis
 
 Test RMSE on the last six months, in percentage points (**bold**: best model per dataset):
@@ -130,6 +143,26 @@ uv run bev-ml-forecast data update  # fetch the latest KBA statistics (Germany, 
 uv run pytest                       # test suite
 ```
 
+**Experiments** are described in YAML files in [`configs/`](configs/): which data, which models and
+how they are evaluated and tuned. Results go to `results/<experiment>/` (git-ignored), together
+with the configuration and `run_metadata.json` (git commit, package versions, config hash).
+
+```bash
+# Re-run the four thesis experiments and compare them with the thesis' results
+uv run bev-ml-forecast reproduce
+
+# Evaluate models: the thesis' 6-month holdout, or rolling 6-month forecasts on 2017 to today
+uv run bev-ml-forecast backtest configs/thesis_reproduction/sarima_univariate.yaml
+uv run bev-ml-forecast backtest configs/experiments_2017_to_today/germany_model_comparison.yaml
+
+# Tune the model named in the configuration's `tuning` section
+uv run bev-ml-forecast tune configs/experiments_2017_to_today/germany_model_comparison.yaml
+
+# Forecast the next months, optionally with a "what if" policy scenario
+uv run bev-ml-forecast forecast configs/experiments_2017_to_today/germany_model_comparison.yaml \
+    --model sarima_thesis_orders_policy --scenario configs/what_if_scenarios/subsidy_end_2027.yaml
+```
+
 The development setup and the coding conventions are described in
 [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
@@ -137,11 +170,13 @@ The development setup and the coding conventions are described in
 
 ```text
 ├── .github/workflows/     CI: lint, format, type check, file checks, tests, secret scan
+├── configs/               experiments (thesis/, extended/), what-if scenarios, subsidy events
 ├── data/                  datasets (raw: thesis, EAFO, KBA; processed), see data/README.md
 ├── notebooks/archive/     the original thesis notebooks (frozen)
 ├── reports/thesis_2022/   thesis results: forecasts, grid searches, Optuna trials, metrics.json
+├── results/               run outputs of the CLI (git-ignored)
 ├── scripts/               one-off helper scripts
-├── src/bev_ml_forecast/   the Python package: command-line interface, data pipeline, models, evaluation
+├── src/bev_ml_forecast/   the Python package: command-line interface, data preparation, models, evaluation
 ├── tests/                 pytest test suite
 ├── CITATION.cff           citation metadata
 ├── CONTRIBUTING.md        development setup and conventions
