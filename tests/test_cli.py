@@ -86,3 +86,116 @@ def test_data_update_offline_merges_manually_downloaded_workbooks(
     series = pd.read_csv(project_copy / "data" / "processed" / "germany_bev_share_monthly.csv")
     assert series["month"].iloc[-1] == "2022-09-01"
     assert series.set_index("month").loc["2021-01-01", "source"] == "kba_fz28"
+
+
+@pytest.fixture
+def experiment_project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Create a temporary project root with the data, configurations and thesis reports.
+
+    Experiment commands write results and reports below the project root, so pointing
+    ``BEV_ML_FORECAST_ROOT`` at a copy keeps the repository unchanged.
+
+    Args:
+        tmp_path: pytest's temporary directory for this test.
+        monkeypatch: pytest's helper to set environment variables for this test only.
+
+    Returns:
+        The temporary project root.
+    """
+    paths = get_paths()
+    for folder in ("raw", "processed"):
+        shutil.copytree(paths.data / folder, tmp_path / "data" / folder)
+    shutil.copytree(paths.configs, tmp_path / "configs")
+    shutil.copytree(paths.reports / "thesis_2022", tmp_path / "reports" / "thesis_2022")
+    monkeypatch.setenv(ROOT_ENV_VAR, str(tmp_path))
+    return tmp_path
+
+
+def test_reproduce_confirms_the_thesis_sarima_results(experiment_project: Path) -> None:
+    """``reproduce --skip-deepar`` reports a match for SARIMA and SARIMAX and exits with 0."""
+    result = runner.invoke(app, ["reproduce", "--skip-deepar"])
+
+    assert result.exit_code == 0, result.output
+    assert result.stdout.count("match") == 2
+
+
+def test_backtest_saves_results_with_metadata_and_an_optional_report(
+    experiment_project: Path,
+) -> None:
+    """``backtest`` writes scores, forecasts and run metadata; ``--save-report`` adds a report."""
+    config = (
+        experiment_project
+        / "configs"
+        / "experiments_2017_to_today"
+        / "germany_model_comparison.yaml"
+    )
+
+    result = runner.invoke(app, ["backtest", str(config), "--model", "drift", "--save-report"])
+
+    assert result.exit_code == 0, result.output
+    (run,) = (experiment_project / "results" / "germany_model_comparison").iterdir()
+    assert {p.name for p in run.iterdir()} >= {
+        "scores.csv",
+        "forecasts.csv",
+        "run_metadata.json",
+        "config.yaml",
+    }
+    report = (
+        experiment_project / "reports" / "experiments_2017_to_today" / "germany_model_comparison.md"
+    )
+    assert "| drift | 2.424 |" in report.read_text()
+
+
+def test_configuration_mistakes_exit_with_code_2_and_a_message(experiment_project: Path) -> None:
+    """An unknown model name is reported in one line instead of a traceback."""
+    config = (
+        experiment_project
+        / "configs"
+        / "experiments_2017_to_today"
+        / "germany_model_comparison.yaml"
+    )
+
+    result = runner.invoke(app, ["forecast", str(config), "--model", "no_such_model"])
+
+    assert result.exit_code == 2
+    assert "No model named 'no_such_model'" in result.output
+
+
+def test_scenario_forecast_shows_the_effect_of_the_hypothetical_events(
+    experiment_project: Path,
+) -> None:
+    """The 2027 subsidy-end scenario raises March 2027 and lowers April 2027."""
+    configs = experiment_project / "configs"
+    result = runner.invoke(
+        app,
+        [
+            "forecast",
+            str(configs / "experiments_2017_to_today" / "germany_model_comparison.yaml"),
+            "--model",
+            "sarima_thesis_orders_policy",
+            "--horizon",
+            "7",
+            "--scenario",
+            str(configs / "what_if_scenarios" / "subsidy_end_2027.yaml"),
+        ],
+    )
+
+    assert result.exit_code == 0, result.output
+    (run,) = (experiment_project / "results" / "germany_model_comparison").iterdir()
+    effect = pd.read_csv(run / "forecast.csv", index_col=0)["scenario_effect"]
+    assert effect["2027-03-01"] > 5
+    assert effect["2027-04-01"] < 0
+    assert effect.drop(["2027-03-01", "2027-04-01"]).abs().max() < 1e-9
+
+
+@pytest.mark.slow
+def test_make_figures_writes_the_readme_figures(experiment_project: Path) -> None:
+    """``make-figures`` creates the five PNG files referenced in the README."""
+    result = runner.invoke(app, ["make-figures"])
+
+    assert result.exit_code == 0, result.output
+    figures = {p.name for p in (experiment_project / "reports" / "figures").glob("*.png")}
+    readme = (Path(__file__).parents[1] / "README.md").read_text()
+    referenced = {name for name in figures if f"reports/figures/{name}" in readme}
+    assert len(figures) == 5
+    assert referenced == figures - {"germany_seasonality_by_month.png"}

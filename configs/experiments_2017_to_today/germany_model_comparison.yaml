@@ -19,6 +19,20 @@ models:
       order: [3, 2, 1]
       seasonal_order: [1, 0, 0, 12]
     policy_events: true
+  # Subsidy as an amount (EUR thousand per car) instead of / in addition to the 0/1 events.
+  - name: sarima_thesis_orders_amounts
+    type: sarima
+    params:
+      order: [3, 2, 1]
+      seasonal_order: [1, 0, 0, 12]
+    subsidy_amounts: true
+  - name: sarima_thesis_orders_policy_amounts
+    type: sarima
+    params:
+      order: [3, 2, 1]
+      seasonal_order: [1, 0, 0, 12]
+    policy_events: true
+    subsidy_amounts: true
   - name: auto_arima_policy
     type: auto_arima
     policy_events: true
@@ -27,6 +41,17 @@ models:
     params:
       seasonal: true
       n_bootstrap: 100
+  # Combinations of the models above; the median is robust to one model being far off.
+  - name: ensemble_median
+    type: ensemble
+    params:
+      members: [drift, auto_ets, sarima_thesis_orders_policy, auto_arima_policy]
+      combination: median
+  - name: ensemble_mean
+    type: ensemble
+    params:
+      members: [drift, auto_ets, sarima_thesis_orders_policy, auto_arima_policy]
+      combination: mean
   # Needs the optional dependencies (`uv sync --extra foundation`); uncomment to include.
   # - name: chronos_2
   #   type: chronos

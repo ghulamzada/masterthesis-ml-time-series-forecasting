@@ -33,6 +33,7 @@ ModelType = Literal[
     "deepar",
     "chronos",
     "bass_diffusion",
+    "ensemble",
 ]
 # Model types whose fit/predict accept regressors (needed for policy events and SARIMAX).
 REGRESSOR_MODEL_TYPES = frozenset({"sarima", "auto_arima"})
@@ -67,10 +68,13 @@ class ModelConfig(_StrictModel):
     Attributes:
         name: Unique name of the model in result tables.
         type: The model family (see :data:`ModelType`).
-        params: Settings of the model family, e.g. ``order`` for SARIMA or the
-            :class:`DeepARHyperparameters` fields for DeepAR.
+        params: Settings of the model family, e.g. ``order`` for SARIMA, the
+            :class:`DeepARHyperparameters` fields for DeepAR, or ``members`` (names of other
+            models of the experiment) and ``combination`` (median or mean) for an ensemble.
         policy_events: Add the German subsidy events (``configs/subsidy_policy_events.yaml``) as
             regressors; only for model types that accept regressors.
+        subsidy_amounts: Add the federal BEV subsidy in EUR thousand
+            (``configs/subsidy_amounts.yaml``) as a numeric regressor; same model types.
         exogenous: ``other_countries`` uses the other countries' shares of the multivariate
             dataset (SARIMAX regressors, or related series for a global DeepAR).
         future_exogenous: How a SARIMAX forecast gets the other countries' future values:
@@ -83,6 +87,7 @@ class ModelConfig(_StrictModel):
     type: ModelType
     params: dict[str, Any] = Field(default_factory=dict)
     policy_events: bool = False
+    subsidy_amounts: bool = False
     exogenous: Literal["none", "other_countries"] = "none"
     future_exogenous: Literal["none", "actual", "seasonal_heuristic"] = "none"
     seeds: list[int] = Field(default_factory=lambda: [7], min_length=1)
@@ -98,10 +103,20 @@ class ModelConfig(_StrictModel):
             ValueError: If regressors are requested from a model that cannot use them, or the
                 future exogenous setting does not fit the model.
         """
-        if self.policy_events and self.type not in REGRESSOR_MODEL_TYPES:
+        if (self.policy_events or self.subsidy_amounts) and self.type not in REGRESSOR_MODEL_TYPES:
             raise ValueError(
-                f"{self.name}: policy_events need a model with regressors (sarima, auto_arima)."
+                f"{self.name}: policy_events and subsidy_amounts need a model with regressors "
+                "(sarima, auto_arima)."
             )
+        if self.type == "ensemble" and len(self.params.get("members", [])) < 2:
+            raise ValueError(
+                f"{self.name}: an ensemble needs params.members with two or more models."
+            )
+        if self.type == "ensemble" and self.params.get("combination", "median") not in {
+            "median",
+            "mean",
+        }:
+            raise ValueError(f"{self.name}: params.combination must be 'median' or 'mean'.")
         if self.exogenous == "other_countries":
             if self.type not in {"sarima", "deepar"}:
                 raise ValueError(f"{self.name}: other_countries works with sarima or deepar only.")
@@ -193,8 +208,8 @@ class ExperimentConfig(_StrictModel):
             The validated configuration.
 
         Raises:
-            ValueError: If model names repeat, the tuned model does not exist, or a model uses
-                other countries without the multivariate dataset.
+            ValueError: If model names repeat, the tuned model does not exist, a model uses
+                other countries without the multivariate dataset, or an ensemble member is invalid.
         """
         names = [model.name for model in self.models]
         if len(set(names)) != len(names):
@@ -205,6 +220,18 @@ class ExperimentConfig(_StrictModel):
             m.exogenous == "other_countries" for m in self.models
         ):
             raise ValueError("exogenous 'other_countries' needs the thesis_multivariate dataset.")
+        for model in self.models:
+            if model.type != "ensemble":
+                continue
+            for member in model.params["members"]:
+                if member not in names or self.get_model(member).type == "ensemble":
+                    raise ValueError(
+                        f"{model.name}: member {member!r} must be a non-ensemble model."
+                    )
+                if self.get_model(member).exogenous != "none":
+                    raise ValueError(
+                        f"{model.name}: member {member!r} must not use other countries."
+                    )
         return self
 
     def get_model(self, name: str) -> ModelConfig:

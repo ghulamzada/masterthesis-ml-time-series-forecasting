@@ -1,0 +1,5 @@
+model,rmse,rmse_sd,mae,mase,coverage_80,coverage_95,seeds
+deepar_thesis_hyperparameters,8.7523,0.6968,8.4285,2.2277,0.9386,0.9854,3
+deepar_retuned,3.6427,0.5854,3.3899,0.8976,0.2456,0.3830,3
+deepar_tuned_2017_to_today,4.5915,0.3822,4.2136,1.1090,0.3187,0.4269,3
+drift,2.4240,,2.0800,0.5391,1.0000,1.0000,1

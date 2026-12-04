@@ -65,6 +65,7 @@ def run_grid_search(
     n_jobs: int = -1,
     results_path: Path | None = None,
     batch_size: int = 256,
+    progress: Callable[[str], None] | None = None,
 ) -> pd.DataFrame:
     """Score every candidate on the validation folds, in parallel and resumably.
 
@@ -81,6 +82,7 @@ def run_grid_search(
         results_path: CSV file that collects the results. Candidates already in it are skipped,
             so a rerun resumes an interrupted search.
         batch_size: Number of candidates scored between two writes of ``results_path``.
+        progress: Called with a one-line message after each batch, e.g. ``print``.
 
     Returns:
         One row per candidate (including those of earlier runs), sorted by score; failed
@@ -100,6 +102,12 @@ def run_grid_search(
             delayed(_score_candidate)(make_forecaster, c, y, folds, options) for c in batch
         )
         rows.extend(batch_rows)
+        if progress is not None:
+            scores = pd.Series([row["score"] for row in rows], dtype=float)
+            progress(
+                f"  grid: {len(done) + len(rows)}/{len(done) + len(pending)} candidates, "
+                f"best so far {scores.min():.4f}, failed {int(scores.isna().sum())}"
+            )
         if results_path is not None:
             results_path.parent.mkdir(parents=True, exist_ok=True)
             pd.DataFrame(batch_rows).to_csv(

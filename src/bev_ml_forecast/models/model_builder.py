@@ -6,10 +6,12 @@ that implements it, so experiments, tuning and the CLI all create models the sam
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
+from functools import partial
 from typing import Any
 
 from bev_ml_forecast.experiment_config import ModelConfig
+from bev_ml_forecast.models.ensemble_model import EnsembleModel
 from bev_ml_forecast.models.model_interface import Forecaster
 from bev_ml_forecast.models.policy_event_regressors import PolicyEvent, PolicyEventModel
 
@@ -84,7 +86,12 @@ _MODEL_BUILDERS: dict[str, Callable[[dict[str, Any], int], Forecaster]] = {
 
 
 def build_model(
-    config: ModelConfig, *, seed: int | None = None, policy_events: Sequence[PolicyEvent] = ()
+    config: ModelConfig,
+    *,
+    seed: int | None = None,
+    policy_events: Sequence[PolicyEvent] = (),
+    subsidy_amounts: Sequence[PolicyEvent] = (),
+    experiment_models: Mapping[str, ModelConfig] | None = None,
 ) -> Forecaster:
     """Create an unfitted model from its configuration.
 
@@ -92,21 +99,48 @@ def build_model(
         config: The model's configuration.
         seed: Seed of stochastic models; defaults to the first seed of the configuration.
         policy_events: The subsidy events; required if ``config.policy_events`` is set.
+        subsidy_amounts: The subsidy amount levels; required if ``config.subsidy_amounts`` is set.
+        experiment_models: All models of the experiment by name; required for an ensemble, whose
+            ``params.members`` refer to them.
 
     Returns:
         The model, named ``config.name``; wrapped in a :class:`PolicyEventModel` if the
-        configuration asks for policy events.
+        configuration asks for policy events or subsidy amounts.
 
     Raises:
-        ValueError: If the configuration asks for policy events but none are given.
+        ValueError: If the configuration needs events, amounts or member models that are not given.
     """
     chosen_seed = config.seeds[0] if seed is None else seed
+    if config.type == "ensemble":
+        if experiment_models is None:
+            raise ValueError(f"{config.name}: an ensemble needs the experiment's models.")
+        members = [experiment_models[name] for name in config.params["members"]]
+        return EnsembleModel(
+            [
+                partial(
+                    build_model,
+                    member,
+                    seed=chosen_seed,
+                    policy_events=policy_events,
+                    subsidy_amounts=subsidy_amounts,
+                )
+                for member in members
+            ],
+            combination=config.params.get("combination", "median"),
+            name=config.name,
+        )
     build = _MODEL_BUILDERS[config.type]
-    if config.policy_events:
-        if not policy_events:
-            raise ValueError(f"{config.name}: policy_events is set, but no events were loaded.")
+    regressor_events = [
+        *(policy_events if config.policy_events else ()),
+        *(subsidy_amounts if config.subsidy_amounts else ()),
+    ]
+    if config.policy_events and not policy_events:
+        raise ValueError(f"{config.name}: policy_events is set, but no events were loaded.")
+    if config.subsidy_amounts and not subsidy_amounts:
+        raise ValueError(f"{config.name}: subsidy_amounts is set, but no amounts were loaded.")
+    if regressor_events:
         return PolicyEventModel(
-            lambda: build(config.params, chosen_seed), policy_events, name=config.name
+            lambda: build(config.params, chosen_seed), regressor_events, name=config.name
         )
     model = build(config.params, chosen_seed)
     model.name = config.name

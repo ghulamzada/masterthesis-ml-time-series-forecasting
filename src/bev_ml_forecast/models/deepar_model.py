@@ -169,7 +169,9 @@ class DeepARModel:
                 context_length=hp.context_length,
                 num_layers=hp.num_layers,
                 hidden_size=hp.hidden_size,
-                dropout_rate=hp.dropout_rate,
+                # PyTorch applies dropout only between LSTM layers; with one layer it has no
+                # effect, and passing it would only trigger a warning.
+                dropout_rate=hp.dropout_rate if hp.num_layers > 1 else 0.0,
                 lr=hp.learning_rate,
                 batch_size=hp.batch_size,
                 num_batches_per_epoch=hp.num_batches_per_epoch,

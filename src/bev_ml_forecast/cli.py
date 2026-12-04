@@ -7,6 +7,9 @@ Commands:
 * ``bev-ml-forecast backtest|tune|forecast CONFIG`` runs an experiment configuration (see
   ``configs/``); results go to ``results/<experiment>/<command>_<time>/``.
 * ``bev-ml-forecast reproduce`` re-runs the thesis experiments and compares them with the thesis.
+* ``bev-ml-forecast evaluate-thesis-forecasts`` scores the thesis' forecasts against reality.
+* ``bev-ml-forecast make-figures`` creates the README figures in ``reports/figures/``.
+* ``--save-report`` writes a command's result table to ``reports/`` (committed).
 
 The CLI is built with Typer. Every command passes its ``--help`` text explicitly (``help=...``),
 so the Google-style docstrings below can document arguments without cluttering the help output.
@@ -42,6 +45,7 @@ from bev_ml_forecast.data_preparation.germany_bev_share import (
     save_germany_series,
 )
 from bev_ml_forecast.data_preparation.thesis_preprocessing import THESIS_OUTLIER_FIXES
+from bev_ml_forecast.evaluation.thesis_forecasts_ex_post import evaluate_thesis_forecasts_ex_post
 from bev_ml_forecast.experiment_config import load_experiment_config
 from bev_ml_forecast.experiment_runner import (
     forecast_with_experiment_model,
@@ -432,6 +436,49 @@ def _report_usage_errors() -> Iterator[None]:
         raise typer.Exit(code=2) from error
 
 
+def _markdown_table(table: pd.DataFrame) -> str:
+    """Format a table as GitHub Markdown (numbers rounded to three decimals)."""
+    frame = table.reset_index()
+    header = "| " + " | ".join(str(c) for c in frame.columns) + " |"
+    divider = "|" + "---|" * len(frame.columns)
+
+    def cell(value: object) -> str:
+        """Format one cell."""
+        if isinstance(value, float):
+            return "" if pd.isna(value) else f"{value:.3f}"
+        return str(value)
+
+    rows = ["| " + " | ".join(cell(v) for v in row) + " |" for row in frame.itertuples(index=False)]
+    return "\n".join([header, divider, *rows])
+
+
+def _save_report(folder: str, name: str, title: str, table: pd.DataFrame, command: str) -> None:
+    """Write a result table to ``reports/<folder>/`` as CSV and as a Markdown page.
+
+    Reports are committed, so they are written only on request (``--save-report``). The Markdown
+    page records how the table was produced, so it can be regenerated.
+
+    Args:
+        folder: Sub-folder of ``reports/``.
+        name: File name without extension.
+        title: Heading of the Markdown page.
+        table: The result table.
+        command: The CLI command that regenerates the table.
+    """
+    paths = get_paths()
+    directory = paths.reports / folder
+    directory.mkdir(parents=True, exist_ok=True)
+    table.to_csv(directory / f"{name}.csv", float_format="%.4f")
+    git = collect_run_metadata(paths.root, command)["git"]
+    page = (
+        f"# {title}\n\n{_markdown_table(table)}\n\n"
+        f"Generated on {pd.Timestamp.now():%Y-%m-%d} with `uv run bev-ml-forecast {command}` "
+        f"(commit {str(git['commit'])[:7]}{', uncommitted changes' if git['dirty'] else ''}).\n"
+    )
+    (directory / f"{name}.md").write_text(page, encoding="utf-8")
+    typer.echo(f"Report: {_display_path(directory / f'{name}.md', paths)}")
+
+
 def _results_directory(paths: ProjectPaths, experiment: str, command: str) -> Path:
     """Return a new, time-stamped results directory such as ``results/x/backtest_20261203-1015``."""
     stamp = pd.Timestamp.now().strftime("%Y%m%d-%H%M%S")
@@ -468,6 +515,9 @@ def backtest(
         list[str] | None, typer.Option("--model", help="Only this model (repeatable).")
     ] = None,
     n_jobs: Annotated[int, typer.Option(help="Folds fitted in parallel (-1: all cores).")] = -1,
+    save_report: Annotated[
+        bool, typer.Option(help="Also write the scores to reports/<config folder>/ (committed).")
+    ] = False,
 ) -> None:
     """Evaluate the models of an experiment on its test folds and save the results.
 
@@ -475,10 +525,11 @@ def backtest(
         config_path: The experiment configuration.
         models: Names of the models to evaluate (default: all).
         n_jobs: Number of folds fitted in parallel.
+        save_report: Also write the score table to ``reports/``.
     """
     with _report_usage_errors():
         config = load_experiment_config(config_path)
-        outcome = run_experiment_backtest(config, models=models, n_jobs=n_jobs)
+        outcome = run_experiment_backtest(config, models=models, n_jobs=n_jobs, progress=typer.echo)
     columns = [c for c in _SCORE_COLUMNS if c in outcome.scores]
     typer.echo(
         f"{config.name}: {config.evaluation.method} evaluation, horizon {config.evaluation.horizon}"
@@ -494,6 +545,15 @@ def backtest(
             "forecasts": outcome.forecasts,
         },
     )
+    if save_report:
+        description = f"{config.description.rstrip('.')} " if config.description else ""
+        _save_report(
+            config_path.parent.name,
+            config.name,
+            f"{config.name}: {description}({config.evaluation.method}, horizon {config.evaluation.horizon})",
+            outcome.scores[columns],
+            f"backtest {config_path} --save-report",
+        )
 
 
 @app.command(help="Tune the hyperparameters of the model named in the experiment's tuning section.")
@@ -509,7 +569,7 @@ def tune(
     """
     with _report_usage_errors():
         config = load_experiment_config(config_path)
-        outcome = run_experiment_tuning(config, n_jobs=n_jobs)
+        outcome = run_experiment_tuning(config, n_jobs=n_jobs, progress=typer.echo)
     tuning = config.tuning
     assert tuning is not None  # run_experiment_tuning has already checked this
     if tuning.selection == "test":
@@ -604,6 +664,9 @@ def reproduce(
     skip_deepar: Annotated[
         bool, typer.Option(help="Skip DeepAR (about 5 minutes on a CPU).")
     ] = False,
+    save_report: Annotated[
+        bool, typer.Option(help="Also write the comparison to reports/thesis_reproduction/.")
+    ] = False,
 ) -> None:
     """Re-run the four thesis experiments and compare their test RMSE with the thesis.
 
@@ -612,6 +675,7 @@ def reproduce(
 
     Args:
         skip_deepar: Skip the two DeepAR experiments.
+        save_report: Also write the comparison table to ``reports/``.
 
     Raises:
         typer.Exit: With exit code 1 if SARIMA or SARIMAX deviate from the thesis.
@@ -626,7 +690,9 @@ def reproduce(
         config = load_experiment_config(
             paths.configs / "thesis_reproduction" / f"{experiment}.yaml"
         )
-        scores = run_experiment_backtest(config, models=[model]).scores.loc[model]
+        scores = run_experiment_backtest(config, models=[model], progress=typer.echo).scores.loc[
+            model
+        ]
         expected = float(thesis[experiment][key])
         # The thesis reports RMSEs rounded to 3-4 decimals; SARIMA(X) must match to that precision.
         matches = abs(scores["rmse"] - expected) < 5e-4
@@ -644,5 +710,49 @@ def reproduce(
         rows.append((experiment, f"{expected:.4f}", f"{scores['rmse']:.4f}{spread}", status))
     table = pd.DataFrame(rows, columns=["experiment", "thesis RMSE", "reproduced RMSE", "status"])
     typer.echo(table.to_string(index=False))
+    if save_report:
+        _save_report(
+            "thesis_reproduction",
+            "thesis_reproduction",
+            "Thesis reproduction: test RMSE of the thesis vs. this code",
+            table.set_index("experiment"),
+            "reproduce --save-report" + (" --skip-deepar" if skip_deepar else ""),
+        )
     if failed:
         raise typer.Exit(code=1)
+
+
+@app.command(
+    "evaluate-thesis-forecasts",
+    help="Score the thesis' published 6-month forecasts against the actual KBA values.",
+)
+def evaluate_thesis_forecasts(
+    save_report: Annotated[
+        bool, typer.Option(help="Also write the table to reports/thesis_forecasts_ex_post/.")
+    ] = False,
+) -> None:
+    """Score the four thesis forecasts against what actually happened (ex-post evaluation).
+
+    Args:
+        save_report: Also write the table to ``reports/``.
+    """
+    table = evaluate_thesis_forecasts_ex_post()
+    typer.echo("Thesis forecasts vs. actual KBA values (RMSE in percentage points):")
+    typer.echo(table.round(3).to_string())
+    if save_report:
+        _save_report(
+            "thesis_forecasts_ex_post",
+            "thesis_forecasts_ex_post",
+            "Ex-post evaluation of the thesis' forecasts against the actual KBA values",
+            table,
+            "evaluate-thesis-forecasts --save-report",
+        )
+
+
+@app.command("make-figures", help="Create the README figures in reports/figures/.")
+def make_figures() -> None:
+    """Create the README figures from the data, the thesis reports and fast model runs."""
+    from bev_ml_forecast.visualization.report_figures import make_report_figures
+
+    written = make_report_figures(progress=typer.echo)
+    typer.echo(f"{len(written)} figures written.")

@@ -30,7 +30,7 @@ import yaml
 
 from bev_ml_forecast.models.model_interface import Forecaster, ForecastResult, future_months
 
-EventKind = Literal["step", "pulse"]
+EventKind = Literal["step", "pulse", "level"]
 
 
 @dataclass(frozen=True)
@@ -40,7 +40,8 @@ class PolicyEvent:
     Attributes:
         name: Short identifier, e.g. ``"subsidy_cut_2023"``.
         regressor: Name of the regressor column; events with the same name share a coefficient.
-        kind: ``"step"`` (1 from ``month`` on) or ``"pulse"`` (1 only in ``month``).
+        kind: ``"step"`` (1 from ``month`` on), ``"pulse"`` (1 only in ``month``) or ``"level"``
+            (``value`` from ``month`` on, replacing the regressor's earlier level).
         month: First month affected (month start).
         announced: Date from which the event was publicly known.
         description: What happened.
@@ -57,6 +58,7 @@ class PolicyEvent:
     description: str = ""
     source: str = ""
     assumed_effect: float | None = None
+    value: float = 1.0
 
 
 def load_policy_events(path: Path) -> list[PolicyEvent]:
@@ -77,8 +79,8 @@ def load_policy_events(path: Path) -> list[PolicyEvent]:
     entries = yaml.safe_load(path.read_text(encoding="utf-8"))["events"]
     events = []
     for entry in entries:
-        if entry["kind"] not in ("step", "pulse"):
-            raise ValueError(f"{entry['name']}: kind must be 'step' or 'pulse'.")
+        if entry["kind"] not in ("step", "pulse", "level"):
+            raise ValueError(f"{entry['name']}: kind must be 'step', 'pulse' or 'level'.")
         month = pd.Timestamp(str(entry["month"]))
         if month != month.to_period("M").to_timestamp():
             raise ValueError(f"{entry['name']}: month must be the first day of a month.")
@@ -92,6 +94,7 @@ def load_policy_events(path: Path) -> list[PolicyEvent]:
                 description=entry.get("description", ""),
                 source=entry.get("source", ""),
                 assumed_effect=entry.get("assumed_effect"),
+                value=float(entry.get("value", 1.0)),
             )
         )
     return events
@@ -103,7 +106,7 @@ def build_policy_regressors(
     *,
     known_at: pd.Timestamp | None = None,
 ) -> pd.DataFrame:
-    """Build the step and pulse regressors of the events for the given months.
+    """Build the step, pulse and level regressors of the events for the given months.
 
     Args:
         months: Monthly index of the regressors.
@@ -114,13 +117,19 @@ def build_policy_regressors(
         One column per regressor name (in order of first appearance), indexed by ``months``.
     """
     frame = pd.DataFrame(index=months)
-    for event in events:
+    # Levels are applied in date order, so a later change replaces an earlier level.
+    for event in sorted(events, key=lambda e: (e.kind == "level", e.month)):
         column = frame.get(event.regressor, pd.Series(0.0, index=months))
         if known_at is None or event.announced <= known_at:
-            indicator = months >= event.month if event.kind == "step" else months == event.month
-            column = column + indicator.astype(float)
+            if event.kind == "level":
+                column = column.where(months < event.month, event.value)
+            else:
+                active = months >= event.month if event.kind == "step" else months == event.month
+                column = column + active.astype(float) * event.value
         frame[event.regressor] = column
-    return frame
+    # Keep the columns in order of first appearance in the events file.
+    order = list(dict.fromkeys(event.regressor for event in events))
+    return frame[order]
 
 
 class PolicyEventModel:
@@ -238,19 +247,16 @@ class PolicyEventModel:
             )
         months = future_months(self._history, horizon)
         origin_end = self._history[-1] + pd.offsets.MonthEnd(0)
-        future = build_policy_regressors(months, self._events, known_at=origin_end)
-        if learned:
-            extra = build_policy_regressors(months, learned)
-            future = future.add(
-                extra.reindex(columns=future.columns, fill_value=0.0), fill_value=0.0
-            )
+        known = [e for e in self._events if e.announced <= origin_end]
+        # Built in one pass so a scenario level replaces the known level instead of adding to it.
+        future = build_policy_regressors(months, [*known, *learned])
         forecast = self._model.predict(
             horizon, future[self.used_regressors] if self.used_regressors else None
         )
         # Events the model never saw shift the whole forecast distribution by the assumed effect.
         shift = pd.Series(0.0, index=months)
         for event in assumed:
-            active = months >= event.month if event.kind == "step" else months == event.month
+            active = months == event.month if event.kind == "pulse" else months >= event.month
             shift += active.astype(float) * float(event.assumed_effect or 0.0)
         return ForecastResult(
             f"{self.name}_scenario",

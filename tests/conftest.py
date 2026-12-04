@@ -9,10 +9,13 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from pathlib import Path
+from typing import ClassVar
 
 import openpyxl
 import pandas as pd
 import pytest
+
+from bev_ml_forecast.models.model_interface import ForecastResult, future_months
 
 # Marker name -> command-line option that enables the marked tests.
 _OPT_IN_MARKERS = {"slow": "--run-slow", "online": "--run-online"}
@@ -113,3 +116,64 @@ def make_fz28_workbook() -> Fz28Factory:
         The workbook factory :func:`write_fz28_workbook`.
     """
     return write_fz28_workbook
+
+
+def monthly_series(values: list[float], start: str = "2020-01-01", name: str = "y") -> pd.Series:
+    """Build a monthly series (frequency ``MS``) from plain values.
+
+    Args:
+        values: The values, one per month.
+        start: First month.
+        name: Name of the series.
+
+    Returns:
+        The series.
+    """
+    index = pd.date_range(start, periods=len(values), freq="MS", name="month")
+    return pd.Series(values, index=index, name=name, dtype=float)
+
+
+class RecordingForecaster:
+    """Forecasts the last training value and records what it was trained on (for leakage tests).
+
+    Attributes:
+        name: Model name.
+        trained_until: Last training month of every fit, across all instances.
+        exogenous_seen: Whether ``fit`` and ``predict`` received regressors (last call).
+    """
+
+    trained_until: ClassVar[list[pd.Timestamp]] = []
+
+    def __init__(self, name: str = "recording") -> None:
+        """Create an unfitted forecaster."""
+        self.name = name
+        self.exogenous_seen: tuple[bool, bool] = (False, False)
+        self._last: pd.Series | None = None
+        self._fit_exogenous = False
+
+    def fit(self, y: pd.Series, exogenous: pd.DataFrame | None = None) -> RecordingForecaster:
+        """Store the last value and record the training period."""
+        RecordingForecaster.trained_until.append(y.index[-1])
+        self._last = y.iloc[-1:]
+        self._fit_exogenous = exogenous is not None
+        return self
+
+    def predict(self, horizon: int, future_exogenous: pd.DataFrame | None = None) -> ForecastResult:
+        """Repeat the last value, with symmetric quantiles 1 below and above."""
+        assert self._last is not None
+        self.exogenous_seen = (self._fit_exogenous, future_exogenous is not None)
+        months = future_months(pd.DatetimeIndex(self._last.index), horizon)
+        mean = pd.Series(float(self._last.iloc[0]), index=months, name=self.name)
+        quantiles = pd.DataFrame({0.1: mean - 1, 0.5: mean, 0.9: mean + 1}, index=months)
+        return ForecastResult(self.name, mean, quantiles)
+
+
+@pytest.fixture
+def recording_forecaster() -> type[RecordingForecaster]:
+    """Provide :class:`RecordingForecaster` with an empty training record.
+
+    Returns:
+        The class; create instances with ``recording_forecaster()``.
+    """
+    RecordingForecaster.trained_until = []
+    return RecordingForecaster

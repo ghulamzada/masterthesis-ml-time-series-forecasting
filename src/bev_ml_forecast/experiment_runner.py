@@ -8,6 +8,7 @@ only parses arguments and writes the returned tables.
 
 from __future__ import annotations
 
+import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from functools import partial
@@ -50,6 +51,7 @@ from bev_ml_forecast.models.sarimax_future_regressors import (
 from bev_ml_forecast.project_paths import ProjectPaths, get_paths
 
 POLICY_EVENTS_FILE = "subsidy_policy_events.yaml"
+SUBSIDY_AMOUNTS_FILE = "subsidy_amounts.yaml"
 SARIMA_ORDER_KEYS = ("p", "d", "q", "P", "D", "Q")
 
 
@@ -91,21 +93,31 @@ def load_experiment_data(
     return ExperimentData(frame[GERMANY].rename(TARGET), frame.drop(columns=GERMANY))
 
 
-def load_experiment_policy_events(
+def load_shared_model_inputs(
     config: ExperimentConfig, paths: ProjectPaths | None = None
-) -> list[PolicyEvent]:
-    """Load the subsidy events if any model of the experiment uses them.
+) -> dict[str, Any]:
+    """Load what models need besides the data: subsidy events, subsidy amounts, other models.
+
+    Files are only read if a model of the experiment uses them.
 
     Args:
         config: The experiment configuration.
         paths: The project paths (defaults to this repository).
 
     Returns:
-        The events of ``configs/subsidy_policy_events.yaml``, or an empty list.
+        Keyword arguments for :func:`build_model`: ``policy_events``, ``subsidy_amounts`` and
+        ``experiment_models`` (all models by name, for ensembles).
     """
-    if not any(model.policy_events for model in config.models):
-        return []
-    return load_policy_events((paths or get_paths()).configs / POLICY_EVENTS_FILE)
+    configs = (paths or get_paths()).configs
+    uses_events = any(model.policy_events for model in config.models)
+    uses_amounts = any(model.subsidy_amounts for model in config.models)
+    return {
+        "policy_events": load_policy_events(configs / POLICY_EVENTS_FILE) if uses_events else [],
+        "subsidy_amounts": load_policy_events(configs / SUBSIDY_AMOUNTS_FILE)
+        if uses_amounts
+        else [],
+        "experiment_models": {model.name: model for model in config.models},
+    }
 
 
 def make_evaluation_folds(config: ExperimentConfig, n_observations: int) -> list[BacktestFold]:
@@ -178,6 +190,7 @@ def run_experiment_backtest(
     models: Sequence[str] | None = None,
     n_jobs: int = 1,
     paths: ProjectPaths | None = None,
+    progress: Callable[[str], None] | None = None,
 ) -> BacktestOutcome:
     """Evaluate the experiment's models on its test folds.
 
@@ -186,26 +199,37 @@ def run_experiment_backtest(
         models: Names of the models to evaluate (default: all).
         n_jobs: Number of folds fitted in parallel.
         paths: The project paths (defaults to this repository).
+        progress: Called with one-line progress messages (per model, seed and fold).
 
     Returns:
         The scores and forecasts of all models.
     """
     data = load_experiment_data(config, paths)
-    events = load_experiment_policy_events(config, paths)
+    model_inputs = load_shared_model_inputs(config, paths)
     folds = make_evaluation_folds(config, len(data.y))
     selected = [config.get_model(name) for name in models] if models else config.models
     score_rows, fold_tables, forecast_tables = [], [], []
-    for model in selected:
+    for number, model in enumerate(selected, start=1):
         seed_scores = []
         for seed in model.seeds:
+            if progress is not None:
+                seeds = f", seed {seed}" if len(model.seeds) > 1 else ""
+                progress(f"[{number}/{len(selected)}] {model.name}{seeds}: {len(folds)} fold(s)")
+            started = time.perf_counter()
             result = run_backtest(
-                partial(build_model, model, seed=seed, policy_events=events),
+                partial(build_model, model, seed=seed, **model_inputs),
                 data.y,
                 folds,
                 exogenous=_exogenous_for_model(model, data),
                 future_exogenous=_future_exogenous_option(model),
                 n_jobs=n_jobs,
+                progress=progress,
             )
+            if progress is not None:
+                progress(
+                    f"  -> mean RMSE {result.mean_scores['rmse']:.3f} "
+                    f"({time.perf_counter() - started:.0f} s)"
+                )
             seed_scores.append(result.mean_scores)
             fold_tables.append(result.fold_scores.reset_index().assign(model=model.name, seed=seed))
             forecast_tables.append(result.forecasts.assign(model=model.name, seed=seed))
@@ -273,7 +297,11 @@ class TuningOutcome:
 
 
 def run_experiment_tuning(
-    config: ExperimentConfig, *, n_jobs: int = -1, paths: ProjectPaths | None = None
+    config: ExperimentConfig,
+    *,
+    n_jobs: int = -1,
+    paths: ProjectPaths | None = None,
+    progress: Callable[[str], None] | None = None,
 ) -> TuningOutcome:
     """Tune the configured model, then score the chosen settings once on the test folds.
 
@@ -285,6 +313,7 @@ def run_experiment_tuning(
         config: The experiment configuration; ``config.tuning`` must be set.
         n_jobs: Number of candidates (grid search) evaluated in parallel.
         paths: The project paths (defaults to this repository).
+        progress: Called with one-line progress messages (per grid batch or Optuna trial).
 
     Returns:
         The chosen parameters, all candidates and the chosen model's test scores.
@@ -306,7 +335,7 @@ def run_experiment_tuning(
     tuning = config.tuning
     model = config.get_model(tuning.model)
     data = load_experiment_data(config, paths)
-    events = load_experiment_policy_events(config, paths)
+    model_inputs = load_shared_model_inputs(config, paths)
     exogenous = _exogenous_for_model(model, data)
 
     if tuning.selection == "test":
@@ -325,7 +354,7 @@ def run_experiment_tuning(
     def make(candidate: dict[str, Any]) -> Forecaster:
         """Build the tuned model with a candidate applied."""
         params = apply_candidate_to_params(model, candidate | tuning.fixed_params)
-        return build_model(model.model_copy(update={"params": params}), policy_events=events)
+        return build_model(model.model_copy(update={"params": params}), **model_inputs)
 
     options: dict[str, Any] = {"exogenous": x, "future_exogenous": _future_exogenous_option(model)}
     if tuning.method == "auto_arima":
@@ -339,7 +368,13 @@ def run_experiment_tuning(
             else search_spaces.SMALL_SARIMA_GRID
         )
         candidates = run_grid_search(
-            make, search_spaces.expand_parameter_grid(grid), y, folds, n_jobs=n_jobs, **options
+            make,
+            search_spaces.expand_parameter_grid(grid),
+            y,
+            folds,
+            n_jobs=n_jobs,
+            progress=progress,
+            **options,
         )
         best = {k: candidates.iloc[0][k] for k in grid}
         score = float(candidates.iloc[0]["score"])
@@ -353,6 +388,7 @@ def run_experiment_tuning(
             n_trials=tuning.n_trials,
             study_name=f"{config.name}_{model.name}_{tuning.search_space}_{tuning.selection}",
             storage_path=(paths or get_paths()).results / "tuning" / "optuna_studies.db",
+            progress=progress,
             **options,
         )
         best, score, candidates = (
@@ -364,7 +400,7 @@ def run_experiment_tuning(
     best_params = apply_candidate_to_params(model, best | tuning.fixed_params)
     tuned = model.model_copy(update={"params": best_params})
     test = run_backtest(
-        lambda: build_model(tuned, policy_events=events),
+        lambda: build_model(tuned, **model_inputs),
         data.y,
         make_evaluation_folds(config, len(data.y)),
         exogenous=exogenous,
@@ -417,10 +453,12 @@ def forecast_with_experiment_model(
         ValueError: If scenario events are given for a model without policy events.
     """
     model = config.get_model(model_name)
-    if scenario_events and not model.policy_events:
-        raise ValueError(f"{model_name}: scenarios need a model with policy_events: true.")
+    if scenario_events and not (model.policy_events or model.subsidy_amounts):
+        raise ValueError(
+            f"{model_name}: scenarios need a model with policy_events or subsidy_amounts."
+        )
     data = load_experiment_data(config, paths)
-    events = load_experiment_policy_events(config, paths)
+    model_inputs = load_shared_model_inputs(config, paths)
     exogenous = _exogenous_for_model(model, data)
     steps = horizon or config.evaluation.horizon
     future_x = None
@@ -431,7 +469,7 @@ def forecast_with_experiment_model(
     baselines: list[ForecastResult] = []
     scenarios: list[ForecastResult] = []
     for seed in model.seeds:
-        forecaster = build_model(model, seed=seed, policy_events=events)
+        forecaster = build_model(model, seed=seed, **model_inputs)
         forecaster.fit(data.y, exogenous)
         baselines.append(forecaster.predict(steps, future_x).clip())
         if scenario_events and isinstance(forecaster, PolicyEventModel):

@@ -1,0 +1,62 @@
+# DeepAR on Germany's KBA series from 2017 to today: almost twice as much training data as in the
+# thesis (95-113 instead of 63 months). Same rolling test as germany_model_comparison.yaml, so the
+# scores are directly comparable. Slow (DeepAR is retrained for every fold and seed): about 10
+# minutes on 8 CPU cores.
+name: germany_deepar
+description: DeepAR with the thesis', re-tuned and series-tuned hyperparameters on the 2017-today series.
+dataset: germany
+evaluation:
+  method: rolling
+  horizon: 6
+  test_months: 24
+  step: 1
+models:
+  - name: deepar_thesis_hyperparameters
+    type: deepar
+    params:
+      context_length: 46
+      num_layers: 7
+      hidden_size: 50
+      dropout_rate: 0.07783495658767649
+      learning_rate: 0.05331129708197498
+      epochs: 42
+      batch_size: 12
+      num_batches_per_epoch: 20
+    seeds: [1, 2, 3]
+  # Best settings of the honest re-tuning on the thesis data (P6): one small LSTM layer.
+  - name: deepar_retuned
+    type: deepar
+    params:
+      context_length: 12
+      num_layers: 1
+      hidden_size: 37
+      dropout_rate: 0.15444889887298902
+      learning_rate: 0.0016345986851742933
+      epochs: 28
+      batch_size: 22
+      num_batches_per_epoch: 28
+    seeds: [1, 2, 3]
+  # Best settings of tuning on this series (`bev-ml-forecast tune`, 30 Optuna trials).
+  - name: deepar_tuned_2017_to_today
+    type: deepar
+    params:
+      context_length: 12
+      num_layers: 2
+      hidden_size: 9
+      dropout_rate: 0.23471256101588892
+      learning_rate: 0.03138249482549141
+      epochs: 54
+      batch_size: 38
+      num_batches_per_epoch: 35
+    seeds: [1, 2, 3]
+  - name: drift
+    type: drift
+# Tune DeepAR on this series: validation folds end before the 24 test months (2024-10).
+tuning:
+  model: deepar_retuned
+  method: optuna
+  search_space: deepar
+  n_trials: 30
+  selection: validation
+  validation_folds: 4
+  validation_step: 3

@@ -39,6 +39,7 @@ def run_optuna_search(
     exogenous: pd.DataFrame | None = None,
     future_exogenous: FutureExogenous = "none",
     timeout: float | None = None,
+    progress: Callable[[str], None] | None = None,
 ) -> Any:
     """Search hyperparameters with Optuna's TPE sampler on validation folds.
 
@@ -57,6 +58,7 @@ def run_optuna_search(
         exogenous: Exogenous series with the same index as ``y``.
         future_exogenous: How the folds get the exogenous values of their test months.
         timeout: Stop after this many seconds, even if fewer trials have run.
+        progress: Called with a one-line message after each trial, e.g. ``print``.
 
     Returns:
         The ``optuna.Study`` with all trials; ``study.best_params`` is the chosen candidate.
@@ -95,8 +97,25 @@ def run_optuna_search(
 
     finished = sum(t.state.is_finished() for t in study.trials)
     if finished < n_trials:
-        study.optimize(objective, n_trials=n_trials - finished, timeout=timeout)
+        callbacks = [] if progress is None else [_progress_callback(progress, n_trials)]
+        study.optimize(
+            objective, n_trials=n_trials - finished, timeout=timeout, callbacks=callbacks
+        )
     return study
+
+
+def _progress_callback(
+    progress: Callable[[str], None], n_trials: int
+) -> Callable[[Any, Any], None]:
+    """Return an Optuna callback that reports each finished trial and the best score so far."""
+
+    def report(study: Any, trial: Any) -> None:
+        """Report one finished trial."""
+        value = "pruned (failed)" if trial.value is None else f"{trial.value:.4f}"
+        best = f"{study.best_value:.4f}" if any(t.value is not None for t in study.trials) else "-"
+        progress(f"  optuna: trial {trial.number + 1}/{n_trials}: {value}, best so far {best}")
+
+    return report
 
 
 def optuna_trials_table(study: Any) -> pd.DataFrame:

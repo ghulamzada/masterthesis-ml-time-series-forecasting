@@ -13,10 +13,13 @@ Forecasting des Elektromobilitätshochlaufs in Deutschland"* (Technische Hochsch
 passenger-car registrations in Germany for the next six months.
 
 > [!NOTE]
-> This repository is being modernized into a reproducible, uv-managed Python package
-> (`bev_ml_forecast`) with a data pipeline, tests and CI. The original thesis notebooks are kept
-> in [`notebooks/archive/thesis_2022/`](notebooks/archive/thesis_2022/) with their code and
-> outputs unchanged, and exactly as submitted under the git tag `thesis-2022`.
+> **Version 2 (2026):** the thesis code is now a reproducible, uv-managed Python package
+> (`bev_ml_forecast`) with a command-line interface, tests and CI. It reproduces the thesis'
+> SARIMA(X) results exactly, extends the data to 2026 with official KBA statistics, adds
+> subsidy-policy events and further models, and evaluates them honestly on rolling backtests.
+> The original notebooks are kept unchanged in
+> [`notebooks/archive/thesis_2022/`](notebooks/archive/thesis_2022/) and under the git tag
+> `thesis-2022`.
 
 ## Contents
 
@@ -24,6 +27,8 @@ passenger-car registrations in Germany for the next six months.
 - [Data](#data)
 - [Methods](#methods)
 - [Results of the thesis](#results-of-the-thesis)
+- [Results today: 2017 to 2026](#results-today-2017-to-2026)
+- [Lessons learned](#lessons-learned)
 - [Getting started](#getting-started)
 - [Repository structure](#repository-structure)
 - [Citation](#citation)
@@ -95,7 +100,16 @@ described in [`data/README.md`](data/README.md).
   grid search and [Optuna](https://optuna.org/) (TPE sampler, 100 trials).
 - **Evaluation:** RMSE on the last six months of each dataset, which equals the forecast horizon.
 
-**New models in this version** (not part of the thesis), with links to read up on them:
+**Added in version 2** (details in [`docs/methodology.md`](docs/methodology.md)):
+
+- **Honest evaluation:** rolling-origin backtests (a 6-month forecast from every month of the last
+  two years) and hyperparameter tuning on validation folds that lie *before* the test period.
+- **Subsidy-policy events:** the German EV purchase subsidies (introduction, cuts, abrupt end,
+  2026 restart; dates verified against official sources) as regressors, plus "what if" scenarios.
+- **Baselines and further models:** naive, seasonal naive and drift baselines, AutoARIMA, AutoETS,
+  AutoTheta, a median ensemble and the two models below.
+
+New models, with links to read up on them:
 
 - **Chronos** (Amazon): a pretrained neural network for time series. It learned from a large
   collection of other series and forecasts new data without any training on it ("zero-shot").
@@ -132,6 +146,76 @@ hyperparameters are in [`reports/thesis_2022/`](reports/thesis_2022/). The error
 the same six months that were used to choose the hyperparameters, so they are optimistic. The
 modernized code separates tuning from testing.
 
+## Results today: 2017 to 2026
+
+With four more years of official data, the thesis can be checked against reality and its models
+evaluated far more thoroughly than on one six-month test set.
+
+**The thesis' forecasts, checked against the actual KBA values.** The univariate forecasts for
+October 2022 to March 2023 missed the subsidy cut of January 2023: buyers rushed to register in
+December 2022 (33 %) and held back in January (10 %).
+
+![Thesis forecasts vs. actual values](reports/figures/thesis_forecasts_ex_post.png)
+
+| Thesis forecast | Window | RMSE (pp) | 95 % interval coverage | Drift from the same origin |
+|---|---|---|---|---|
+| SARIMA (Germany) | 2022-10 – 2023-03 | 5.46 | 67 % | 7.62 |
+| DeepAR (Germany) | 2022-10 – 2023-03 | 8.24 | 50 % | 7.62 |
+| SARIMAX (20 countries) | 2022-06 – 2022-11 | 3.88 | 17 % | 3.58 |
+| DeepAR (global, 21 countries) | 2022-06 – 2022-11 | 6.63 | 100 % | 3.58 |
+
+**Model comparison on the series 2017 to 2026.** Every model forecasts six months ahead from each
+of 19 months (2024-10 to 2026-04); nothing in this period was used for tuning. Full tables:
+[`reports/experiments_2017_to_today/`](reports/experiments_2017_to_today/).
+
+| Model | RMSE (pp) | MAE (pp) | 95 % interval coverage |
+|---|---|---|---|
+| **SARIMA (thesis orders) + subsidy events** | **2.22** | **1.88** | 90 % |
+| Drift baseline | 2.42 | 2.08 | 100 % |
+| SARIMA (thesis orders) + subsidy amount (EUR) | 2.42 | 2.10 | 97 % |
+| Median ensemble of four models | 2.62 | 2.26 | 100 % |
+| AutoETS | 2.92 | 2.52 | 100 % |
+| AutoARIMA + subsidy events | 3.28 | 2.87 | 87 % |
+| DeepAR, best of three settings (3 seeds) | 3.64 ± 0.59 | 3.39 | 38 % |
+| Bass diffusion curve | 6.49 | 6.06 | 57 % |
+
+![Errors by forecast origin](reports/figures/rolling_backtest_rmse_by_origin.png)
+
+All models get worse for forecasts made in 2026, when a new purchase subsidy started and growth
+accelerated (the share rose from 22 % to 37 % within ten months):
+
+![Germany's BEV share 2017 to 2026](reports/figures/germany_bev_share_history.png)
+
+**Current forecast** of the best model (regenerate with `bev-ml-forecast make-figures`):
+
+![Forecast for the next six months](reports/figures/germany_forecast_next_6_months.png)
+
+**Reproduction of the thesis:** SARIMA (0.8853) and SARIMAX (2.2528) reproduce the thesis' test
+RMSE exactly. DeepAR cannot: the thesis ran on MXNet, which is no longer maintained; on PyTorch
+the thesis settings give 3.24 ± 1.31 and 3.90 ± 0.35 over five seeds
+([`reports/thesis_reproduction/`](reports/thesis_reproduction/),
+[`docs/thesis-reproduction.md`](docs/thesis-reproduction.md)).
+
+## Lessons learned
+
+1. **Tune on validation data, never on the test set.** The thesis chose its hyperparameters by
+   the test RMSE. Chosen honestly on earlier folds, auto_arima and Optuna select SARIMA orders
+   with a test RMSE of 1.67 and 2.84 instead of 0.89, and the thesis' published SARIMA forecast
+   missed reality by 5.5 pp (RMSE).
+2. **Policy drives this series.** The largest errors come from subsidy changes, not from
+   seasonality. Modelling the subsidy events cut the rolling error of SARIMA by about 20 %; no
+   model can learn an effect it has never seen (the 2026 subsidy).
+3. **Simple baselines are hard to beat.** A straight-line drift forecast beat AutoETS, AutoARIMA,
+   the ensembles and every DeepAR variant. A model is only useful if it beats such a baseline.
+4. **Deep learning needs more data than one monthly series offers.** DeepAR varied strongly
+   between random seeds and stayed behind the statistical models, even with up to 112 training
+   months and re-tuning; the thesis' "DeepAR is better" did not hold up beyond its single test window.
+5. **Report uncertainty and check it.** Several models' 95 % intervals contained far fewer than
+   95 % of the actual values. Coverage is reported for every model.
+6. **Reproducibility needs more than code.** Locked dependencies, seeds, versioned data and run
+   metadata make results repeatable; an unmaintained library (MXNet) still made the DeepAR numbers
+   irreproducible.
+
 ## Getting started
 
 Requires [uv](https://docs.astral.sh/uv/).
@@ -163,6 +247,10 @@ uv run bev-ml-forecast forecast configs/experiments_2017_to_today/germany_model_
     --model sarima_thesis_orders_policy --scenario configs/what_if_scenarios/subsidy_end_2027.yaml
 ```
 
+More commands: `evaluate-thesis-forecasts` (the thesis' forecasts against reality),
+`make-figures` (the figures above) and `--save-report` (write a result table to `reports/`).
+Narrative notebooks are in [`notebooks/`](notebooks/).
+
 The development setup and the coding conventions are described in
 [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
@@ -170,14 +258,16 @@ The development setup and the coding conventions are described in
 
 ```text
 ├── .github/workflows/     CI: lint, format, type check, file checks, tests, secret scan
-├── configs/               experiments (thesis/, extended/), what-if scenarios, subsidy events
+├── configs/               experiments (thesis reproduction, 2017 to today), what-if scenarios, subsidy data
 ├── data/                  datasets (raw: thesis, EAFO, KBA; processed), see data/README.md
-├── notebooks/archive/     the original thesis notebooks (frozen)
-├── reports/thesis_2022/   thesis results: forecasts, grid searches, Optuna trials, metrics.json
+├── docs/                  methodology and thesis reproduction notes
+├── notebooks/             3 narrative notebooks; archive/ holds the original thesis notebooks
+├── reports/               committed results: thesis_2022/ (original), reproduction, ex-post, backtests, figures/
 ├── results/               run outputs of the CLI (git-ignored)
 ├── scripts/               one-off helper scripts
 ├── src/bev_ml_forecast/   the Python package: command-line interface, data preparation, models, evaluation
 ├── tests/                 pytest test suite
+├── CHANGELOG.md           what changed between the thesis (v1) and this version (v2)
 ├── CITATION.cff           citation metadata
 ├── CONTRIBUTING.md        development setup and conventions
 └── pyproject.toml         project metadata and tool configuration (uv, ruff, mypy, pytest)

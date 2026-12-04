@@ -13,4 +13,6 @@ Modules:
 * :mod:`bev_ml_forecast.models.policy_event_regressors`: German EV subsidy events as regressors.
 * :mod:`bev_ml_forecast.models.chronos_model`: Chronos foundation models (zero-shot, optional).
 * :mod:`bev_ml_forecast.models.bass_diffusion_model`: Bass diffusion curve with saturation level.
+* :mod:`bev_ml_forecast.models.ensemble_model`: median or mean combination of several models.
+* :mod:`bev_ml_forecast.models.model_builder`: builds any of these models from its configuration.
 """

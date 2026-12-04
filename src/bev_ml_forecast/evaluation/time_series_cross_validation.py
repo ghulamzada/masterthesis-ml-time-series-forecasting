@@ -68,7 +68,7 @@ def make_rolling_origin_folds(
 
     The first fold trains on ``min_train_size`` months; each further fold moves the origin by
     ``step`` months. Every fold has a complete test window of ``horizon`` months, so the last
-    origin lies ``horizon`` months before the end of the data. With ``max_folds``, only the
+    origin lies at least ``horizon`` months before the end of the data (exactly, if ``step`` is 1). With ``max_folds``, only the
     latest folds are kept, as they are the most relevant for today's forecasts.
 
     Args:
@@ -245,6 +245,7 @@ def run_backtest(
     interval_levels: Sequence[float] = DEFAULT_INTERVAL_LEVELS,
     clip_range: tuple[float, float] | None = (0.0, 100.0),
     n_jobs: int = 1,
+    progress: Callable[[str], None] | None = None,
 ) -> BacktestResult:
     """Evaluate a model on every fold of a backtest.
 
@@ -263,6 +264,7 @@ def run_backtest(
         clip_range: Valid value range; forecasts are clipped to it before scoring. The default
             keeps BEV shares between 0 and 100 %. ``None`` scores the raw forecasts.
         n_jobs: Number of folds fitted in parallel (``-1`` uses all CPU cores).
+        progress: Called with a one-line message after each fold, e.g. ``print``.
 
     Returns:
         The forecasts and scores of all folds.
@@ -278,9 +280,20 @@ def run_backtest(
     if exogenous is not None and not exogenous.index.equals(y.index):
         raise ValueError("exogenous must have the same index as y.")
     settings = _BacktestSettings(season_length, interval_levels, clip_range, future_exogenous)
-    outcomes = Parallel(n_jobs=n_jobs)(
+    # A generator yields each fold's result as soon as it is ready (in fold order), so progress
+    # can be reported while the remaining folds still run in parallel.
+    results = Parallel(n_jobs=n_jobs, return_as="generator")(
         delayed(_evaluate_fold)(make_forecaster, y, exogenous, fold, settings) for fold in folds
     )
+    outcomes = []
+    for number, outcome in enumerate(results, start=1):
+        outcomes.append(outcome)
+        if progress is not None:
+            name, _, scores = outcome
+            progress(
+                f"  {name}: fold {number}/{len(folds)} (origin {scores['origin']:%Y-%m}) "
+                f"RMSE {scores['rmse']:.3f}"
+            )
     model_name = outcomes[0][0]
     forecasts = pd.concat([rows for _, rows, _ in outcomes], ignore_index=True)
     fold_scores = pd.DataFrame([scores for _, _, scores in outcomes]).set_index("origin")
