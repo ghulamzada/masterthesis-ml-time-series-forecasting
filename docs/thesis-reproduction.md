@@ -13,7 +13,7 @@ uv run bev-ml-forecast tune configs/thesis_reproduction/sarima_univariate.yaml  
 
 | Experiment | Thesis test RMSE | This code | Status |
 |---|---|---|---|
-| SARIMA(3,2,1)(1,0,0)₁₂, Germany | 0.8853 | 0.8853 | identical, also the published forecast and intervals |
+| SARIMA(3,2,1)(1,0,0)₁₂, Germany | 0.8853 | 0.8853 | identical, also the published forecast and intervals (Linux: 0.8854, optimizer rounding) |
 | SARIMAX(4,0,1)(0,0,3)₁₂, 20 countries | 2.2528 | 2.2528 | identical, also the published forecast |
 | DeepAR, Germany | 1.2935 | 3.24 ± 1.31 (5 seeds) | differs: MXNet backend no longer available |
 | DeepAR, global, 21 countries | 1.4764 | 3.90 ± 0.35 (5 seeds) | differs: MXNet backend, plus a bug fix (below) |
