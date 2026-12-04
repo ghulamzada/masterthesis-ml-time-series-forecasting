@@ -1,6 +1,6 @@
 # Machine-Learning-Based Forecasting of the Electric Mobility Uptake in Germany
 
-**Forecasting the share of fully electric cars among new registrations in Germany, with machine learning and statistical models (SARIMA(X), DeepAR) models**
+**Forecasting the share of fully electric cars among new registrations in Germany, with machine learning and statistical models (SARIMA(X), DeepAR)**
 
 [![CI](https://github.com/ghulamzada/masterthesis-ml-time-series-forecasting/actions/workflows/ci.yml/badge.svg)](https://github.com/ghulamzada/masterthesis-ml-time-series-forecasting/actions/workflows/ci.yml)
 [![Python 3.14](https://img.shields.io/badge/python-3.14-blue)](pyproject.toml)

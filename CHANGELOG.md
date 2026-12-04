@@ -4,7 +4,7 @@ All notable changes to this project. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [2.0.0] – unreleased
+## [2.0.0] – 2026-12-04
 
 The thesis code, rebuilt as a reproducible Python package and extended with four more years of
 data. The original notebooks are unchanged under `notebooks/archive/thesis_2022/` and the git tag
@@ -60,5 +60,5 @@ The master's thesis *"Machine-Learning-basiertes Forecasting des Elektromobilit�
 Deutschland"* (Technische Hochschule Brandenburg), commit `363cb6b` (local git tag `thesis-2022`): four Jupyter notebooks
 with SARIMA, SARIMAX and DeepAR (univariate and multivariate) and the univariate dataset.
 
-[2.0.0]: https://github.com/ghulamzada/masterthesis-ml-time-series-forecasting/compare/363cb6b...main
-[1.0.0]: https://github.com/ghulamzada/masterthesis-ml-time-series-forecasting/tree/363cb6b
+[2.0.0]: https://github.com/ghulamzada/masterthesis-ml-time-series-forecasting/compare/thesis-2022...v2.0.0
+[1.0.0]: https://github.com/ghulamzada/masterthesis-ml-time-series-forecasting/tree/thesis-2022
