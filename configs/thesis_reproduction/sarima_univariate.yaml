@@ -1,0 +1,23 @@
+# Thesis notebook 01: SARIMA on Germany's BEV share (thesis dataset, 2017-01 to 2022-09).
+# `bev-ml-forecast backtest` reproduces the thesis' test RMSE 0.8853 exactly.
+name: sarima_univariate
+description: SARIMA(3,2,1)(1,0,0,12), last 6 months held out, as in the thesis.
+dataset: thesis_univariate
+evaluation:
+  method: holdout
+  horizon: 6
+models:
+  - name: sarima
+    type: sarima
+    params:
+      order: [3, 2, 1]
+      seasonal_order: [1, 0, 0, 12]
+# The thesis' grid search: all orders 0-4, selected on the test months (optimistic; reproduction
+# only). Takes about 45 minutes on 8 cores.
+tuning:
+  model: sarima
+  method: grid
+  search_space: thesis_sarima
+  selection: test
+  fixed_params:
+    maxiter: 100

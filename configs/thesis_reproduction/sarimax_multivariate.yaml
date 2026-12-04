@@ -1,0 +1,28 @@
+# Thesis notebook 03: SARIMAX for Germany with 20 other European countries as regressors
+# (EAFO data 2020-01 to 2022-05, Ireland outlier fixed, countries with mean share > 3 %).
+# The test uses the actual future values of the other countries, as in the thesis (an oracle);
+# `bev-ml-forecast backtest` reproduces the thesis' test RMSE 2.2528 exactly.
+# `bev-ml-forecast forecast ... --model sarimax` fits on all 29 months and estimates the future
+# regressors with the thesis' seasonal rule (it needs 24 months of history, so it cannot be
+# evaluated on the 23 training months of the holdout).
+name: sarimax_multivariate
+description: SARIMAX(4,0,1)(0,0,3,12) with 20 countries as regressors, last 6 months held out.
+dataset: thesis_multivariate
+evaluation:
+  method: holdout
+  horizon: 6
+models:
+  - name: sarimax
+    type: sarima
+    params:
+      order: [4, 0, 1]
+      seasonal_order: [0, 0, 3, 12]
+    exogenous: other_countries
+    future_exogenous: actual
+tuning:
+  model: sarimax
+  method: grid
+  search_space: thesis_sarima
+  selection: test
+  fixed_params:
+    maxiter: 100

@@ -1,0 +1,157 @@
+{
+  "description": "Results reported in the 2022 thesis notebooks. Test set = last 6 months of each dataset; hyperparameters were selected on that same test set (see docs).",
+  "models": {
+    "sarima_univariate": {
+      "notebook": "notebooks/archive/thesis_2022/01_SARIMA_Univariate_Time_Series_Analysis.ipynb",
+      "dataset": "data/raw/thesis/Univariate_BEV_PKW_Dataset.csv",
+      "train": [
+        "2017-01-01",
+        "2022-03-01"
+      ],
+      "test": [
+        "2022-04-01",
+        "2022-09-01"
+      ],
+      "final_model": {
+        "order": [
+          3,
+          2,
+          1
+        ],
+        "seasonal_order": [
+          1,
+          0,
+          0,
+          12
+        ]
+      },
+      "selected_by": "grid search, p,d,q,P,D,Q in 0..4 (15,073 converged fits), lowest test RMSE",
+      "test_rmse": 0.8853,
+      "optuna_best_test_rmse": 1.2609993895180844,
+      "forecast": {
+        "window": [
+          "2022-10-01",
+          "2023-03-01"
+        ],
+        "file": "sarima_univariate/forecast_6_months_germany.csv"
+      }
+    },
+    "deepar_univariate": {
+      "notebook": "notebooks/archive/thesis_2022/02_DeepAR_Univariate_Time_Series_Analysis.ipynb",
+      "dataset": "data/raw/thesis/Univariate_BEV_PKW_Dataset.csv",
+      "train": [
+        "2017-01-01",
+        "2022-03-01"
+      ],
+      "test": [
+        "2022-04-01",
+        "2022-09-01"
+      ],
+      "final_model": {
+        "backend": "gluonts 0.10.7 / mxnet",
+        "cell_type": "lstm",
+        "num_layers": 7,
+        "num_cells": 50,
+        "dropout_rate": 0.07783495658767649,
+        "epochs": 42,
+        "batch_size": 12,
+        "num_batches_per_epoch": 20,
+        "learning_rate": 0.05331129708197498,
+        "context_length": 46
+      },
+      "selected_by": "Optuna TPE (seed 7), 100 trials, lowest test RMSE of the median forecast (6 sample paths)",
+      "test_rmse": 1.2935,
+      "forecast": {
+        "window": [
+          "2022-10-01",
+          "2023-03-01"
+        ],
+        "file": "deepar_univariate/forecast_6_months_germany.csv"
+      }
+    },
+    "sarimax_multivariate": {
+      "notebook": "notebooks/archive/thesis_2022/03_SARIMAX_Multivariate_Time_Series_Analysis.ipynb",
+      "dataset": "data/raw/thesis/01_Multivariate_BEV_PKW_Dataset.csv",
+      "preprocessing": [
+        "Ireland 2021-12 replaced by mean of 2021-11 and 2022-01",
+        "keep countries with mean share > 3 % (21 of 33)"
+      ],
+      "train": [
+        "2020-01-01",
+        "2021-11-01"
+      ],
+      "test": [
+        "2021-12-01",
+        "2022-05-01"
+      ],
+      "final_model": {
+        "order": [
+          4,
+          0,
+          1
+        ],
+        "seasonal_order": [
+          0,
+          0,
+          3,
+          12
+        ],
+        "endog": "Germany",
+        "exog": "the other 20 selected countries (actual values in the test period)"
+      },
+      "selected_by": "grid search, p,d,q,P,D,Q in 0..4 (13,542 converged fits, maxiter=100), lowest test RMSE",
+      "test_rmse": 2.253,
+      "optuna_best_test_rmse": 2.273720368361959,
+      "forecast": {
+        "window": [
+          "2022-06-01",
+          "2022-11-01"
+        ],
+        "file": "sarimax_multivariate/forecast_6_months_germany.csv"
+      }
+    },
+    "deepar_multivariate": {
+      "notebook": "notebooks/archive/thesis_2022/04_DeepAR_Multivariate_Time_Series_Analysis.ipynb",
+      "dataset": "data/raw/thesis/01_Multivariate_BEV_PKW_Dataset.csv",
+      "preprocessing": [
+        "same as sarimax_multivariate"
+      ],
+      "train": [
+        "2020-01-01",
+        "2021-11-01"
+      ],
+      "test": [
+        "2021-12-01",
+        "2022-05-01"
+      ],
+      "final_model": {
+        "backend": "gluonts 0.10.7 / mxnet",
+        "cell_type": "lstm",
+        "use_feat_static_cat": true,
+        "cardinality": [
+          1
+        ],
+        "num_layers": 23,
+        "num_cells": 2,
+        "dropout_rate": 0.1122435424261366,
+        "epochs": 50,
+        "batch_size": 10,
+        "num_batches_per_epoch": 14,
+        "learning_rate": 0.09685043383629997,
+        "context_length": 19
+      },
+      "selected_by": "Optuna TPE (seed 10), 100 trials, lowest test RMSE for Germany (100 sample paths)",
+      "test_rmse_germany": 1.4764,
+      "forecast": {
+        "window": [
+          "2022-06-01",
+          "2022-11-01"
+        ],
+        "files": [
+          "deepar_multivariate/forecast_6_months_germany.csv",
+          "deepar_multivariate/forecast_6_months_21_countries_median.csv"
+        ]
+      }
+    }
+  }
+}

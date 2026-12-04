@@ -1,0 +1,19 @@
+{
+  "study_name": "DeepAR Model (Univariate Time Series Analysis)",
+  "direction": "minimize",
+  "n_trials": 100,
+  "n_completed_trials": 100,
+  "best_trial": 68,
+  "best_value": 1.2935295003076261,
+  "best_params": {
+    "num_layers": 7,
+    "num_cells": 50,
+    "dropout_rate": 0.07783495658767649,
+    "epochs": 42,
+    "batch_size": 12,
+    "num_batches_per_epoch": 20,
+    "learning_rate": 0.05331129708197498,
+    "context_length": 46
+  },
+  "source_file": "01_DeepAR_Optuna_HPO_6MonthsForecast_With_Seed_V1.pkl"
+}

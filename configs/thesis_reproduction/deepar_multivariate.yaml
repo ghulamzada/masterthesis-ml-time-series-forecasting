@@ -1,0 +1,31 @@
+# Thesis notebook 04: one global DeepAR trained on 21 European countries, scored for Germany.
+# Fixes against the thesis: one category per country (the thesis used cardinality 1) and Germany
+# selected by name. PyTorch instead of MXNet, so results are reported over 5 seeds.
+name: deepar_multivariate
+description: Global DeepAR with the thesis' Optuna hyperparameters (thesis RMSE 1.4760, MXNet).
+dataset: thesis_multivariate
+evaluation:
+  method: holdout
+  horizon: 6
+models:
+  - name: deepar_global
+    type: deepar
+    params:
+      context_length: 19
+      num_layers: 23
+      hidden_size: 2
+      dropout_rate: 0.1122435424261366
+      learning_rate: 0.09685043383629997
+      epochs: 50
+      batch_size: 10
+      num_batches_per_epoch: 14
+    exogenous: other_countries
+    seeds: [1, 2, 3, 4, 5]
+tuning:
+  model: deepar_global
+  method: optuna
+  search_space: deepar
+  n_trials: 40
+  selection: validation
+  validation_folds: 3
+  validation_step: 2

@@ -1,0 +1,31 @@
+# Thesis notebook 02: DeepAR on Germany's BEV share. The thesis ran gluonts on MXNet (retired);
+# this port runs on PyTorch, so the numbers differ and are reported over 5 seeds.
+name: deepar_univariate
+description: DeepAR with the thesis' Optuna hyperparameters (thesis RMSE 1.2935, MXNet, 1 seed).
+dataset: thesis_univariate
+evaluation:
+  method: holdout
+  horizon: 6
+models:
+  - name: deepar
+    type: deepar
+    params:
+      context_length: 46
+      num_layers: 7
+      hidden_size: 50
+      dropout_rate: 0.07783495658767649
+      learning_rate: 0.05331129708197498
+      epochs: 42
+      batch_size: 12
+      num_batches_per_epoch: 20
+    seeds: [1, 2, 3, 4, 5]
+# Honest re-tuning (not the thesis procedure): validation folds before the test months and a
+# search space suited to short series. About 20 minutes.
+tuning:
+  model: deepar
+  method: optuna
+  search_space: deepar
+  n_trials: 40
+  selection: validation
+  validation_folds: 3
+  validation_step: 3

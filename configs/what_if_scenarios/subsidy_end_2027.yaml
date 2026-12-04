@@ -1,0 +1,14 @@
+# "What if" scenario for `bev-ml-forecast forecast ... --scenario`: the 2026 subsidy ends on
+# 1 April 2027. Uses effect types the policy models learned from 2022 and 2023:
+#   pull_forward_before_subsidy_change: buyers register early in the month before the change;
+#   dip_after_subsidy_change: registrations drop in the month after it.
+# An event of a type the model never saw needs `assumed_effect` (percentage points).
+events:
+  - name: pull_forward_before_subsidy_end_2027
+    regressor: pull_forward_before_subsidy_change
+    kind: pulse
+    month: 2027-03-01
+  - name: dip_after_subsidy_end_2027
+    regressor: dip_after_subsidy_change
+    kind: pulse
+    month: 2027-04-01

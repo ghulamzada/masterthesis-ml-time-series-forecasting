@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+
+# Tooling caches
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Model training artefacts
+lightning_logs/
+*.ckpt
+
+# Regenerable outputs and download caches
+results/
+data/external/
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/

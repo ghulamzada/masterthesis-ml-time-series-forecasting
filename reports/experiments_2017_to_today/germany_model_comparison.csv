@@ -1,0 +1,10 @@
+model,rmse,mae,mase,coverage_80,coverage_95,seeds
+drift,2.4240,2.0800,0.5391,1.0000,1.0000,1
+auto_ets,2.9231,2.5193,0.6540,1.0000,1.0000,1
+sarima_thesis_orders_policy,2.2164,1.8843,0.4894,0.7632,0.9035,1
+sarima_thesis_orders_amounts,2.4188,2.0976,0.5446,0.9298,0.9649,1
+sarima_thesis_orders_policy_amounts,2.2164,1.8843,0.4894,0.7632,0.9035,1
+auto_arima_policy,3.2751,2.8727,0.7481,0.6316,0.8684,1
+bass_diffusion,6.4933,6.0632,1.5701,0.3772,0.5702,1
+ensemble_median,2.6161,2.2612,0.5870,0.9737,1.0000,1
+ensemble_mean,2.6161,2.2731,0.5902,0.9737,1.0000,1

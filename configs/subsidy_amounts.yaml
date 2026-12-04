@@ -1,0 +1,52 @@
+# Federal purchase subsidy for battery-electric passenger cars (BEV), in EUR thousand per car, as a
+# numeric model regressor (opt-in with `subsidy_amounts: true` in an experiment's model).
+# Unlike the 0/1 events in subsidy_policy_events.yaml, one coefficient here means "effect per
+# EUR 1,000 of subsidy", so a model can estimate the effect of a subsidy level it has never seen.
+#
+# Values: the federal share for a BEV up to EUR 40,000 net list price (the most common case).
+# Simplifications: manufacturer shares, price bands, the 2023-09 exclusion of businesses and the
+# income-dependent 2026 top-ups are not modelled.
+# Dates and amounts from 2020 on were verified on 2026-12-02 against the Bundesanzeiger, BAFA and
+# BMUKN (see subsidy_policy_events.yaml). The 2016 starting value (EUR 2,000 federal share of the
+# original Umweltbonus) is from the 2016 guideline and was not re-checked in this project.
+
+events:
+  - name: umweltbonus_2016
+    regressor: federal_bev_subsidy_eur_k
+    kind: level
+    value: 2.0
+    month: 2016-07-01
+    announced: 2016-07-01
+    source: Richtlinie zur Förderung des Absatzes von elektrisch betriebenen Fahrzeugen (BAnz 2016)
+
+  - name: innovation_premium
+    regressor: federal_bev_subsidy_eur_k
+    kind: level
+    value: 6.0
+    month: 2020-07-01
+    announced: 2020-06-03
+    source: https://www.bundesanzeiger.de (BAnz AT 07.07.2020 B2)
+
+  - name: subsidy_cut_2023
+    regressor: federal_bev_subsidy_eur_k
+    kind: level
+    value: 4.5
+    month: 2023-01-01
+    announced: 2022-12-09
+    source: https://www.bundesanzeiger.de (BAnz AT 09.12.2022 B1)
+
+  - name: subsidy_end
+    regressor: federal_bev_subsidy_eur_k
+    kind: level
+    value: 0.0
+    month: 2024-01-01
+    announced: 2023-12-16
+    source: https://www.bafa.de/DE/Energie/Energieeffizienz/Elektromobilitaet/Neuen_Antrag_stellen/neuen_antrag_stellen_node.html
+
+  - name: subsidy_2026
+    regressor: federal_bev_subsidy_eur_k
+    kind: level
+    value: 3.0
+    month: 2026-01-01
+    announced: 2026-01-19
+    source: https://www.bafa.de (E-Auto-Förderung 2026); BMUKN press release 002/26 (19.01.2026)
