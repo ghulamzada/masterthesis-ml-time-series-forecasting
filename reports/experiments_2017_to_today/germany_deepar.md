@@ -7,4 +7,4 @@
 | deepar_tuned_2017_to_today | 4.592 | 0.382 | 4.214 | 1.109 | 0.319 | 0.427 | 3 |
 | drift | 2.424 |  | 2.080 | 0.539 | 1.000 | 1.000 | 1 |
 
-Generated on 2026-12-03 with `uv run bev-ml-forecast backtest configs/experiments_2017_to_today/germany_deepar.yaml --save-report` (commit 38ffcea, uncommitted changes).
+Generated on 2026-12-03 with `uv run bev-ml-forecast backtest configs/experiments_2017_to_today/germany_deepar.yaml --save-report` (code merged in commit 19748cd).

@@ -12,4 +12,4 @@
 | ensemble_median | 2.616 | 2.261 | 0.587 | 0.974 | 1.000 | 1 |
 | ensemble_mean | 2.616 | 2.273 | 0.590 | 0.974 | 1.000 | 1 |
 
-Generated on 2026-12-03 with `uv run bev-ml-forecast backtest configs/experiments_2017_to_today/germany_model_comparison.yaml --save-report` (commit 38ffcea, uncommitted changes).
+Generated on 2026-12-03 with `uv run bev-ml-forecast backtest configs/experiments_2017_to_today/germany_model_comparison.yaml --save-report` (code merged in commit 19748cd).

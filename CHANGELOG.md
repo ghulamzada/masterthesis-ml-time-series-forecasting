@@ -57,8 +57,8 @@ Problems of the original notebooks (details in `docs/thesis-reproduction.md`):
 ## [1.0.0] – 2022-12-06
 
 The master's thesis *"Machine-Learning-basiertes Forecasting des Elektromobilitätshochlaufs in
-Deutschland"* (Technische Hochschule Brandenburg), commit `7f0d08c` (local git tag `thesis-2022`): four Jupyter notebooks
+Deutschland"* (Technische Hochschule Brandenburg), commit `363cb6b` (local git tag `thesis-2022`): four Jupyter notebooks
 with SARIMA, SARIMAX and DeepAR (univariate and multivariate) and the univariate dataset.
 
-[2.0.0]: https://github.com/ghulamzada/masterthesis-ml-time-series-forecasting/compare/7f0d08c...modernize/uv-package
-[1.0.0]: https://github.com/ghulamzada/masterthesis-ml-time-series-forecasting/tree/7f0d08c
+[2.0.0]: https://github.com/ghulamzada/masterthesis-ml-time-series-forecasting/compare/363cb6b...main
+[1.0.0]: https://github.com/ghulamzada/masterthesis-ml-time-series-forecasting/tree/363cb6b

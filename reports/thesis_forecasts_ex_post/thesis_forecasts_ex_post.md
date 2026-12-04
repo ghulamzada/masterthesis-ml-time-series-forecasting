@@ -7,4 +7,4 @@
 | sarimax_multivariate | 2022-06 to 2022-11 | 3.878 | 3.333 | 0.167 | 0.167 | 3.585 |
 | deepar_multivariate | 2022-06 to 2022-11 | 6.633 | 5.591 | 0.500 | 1.000 | 3.585 |
 
-Generated on 2026-12-03 with `uv run bev-ml-forecast evaluate-thesis-forecasts --save-report` (commit 38ffcea, uncommitted changes).
+Generated on 2026-12-03 with `uv run bev-ml-forecast evaluate-thesis-forecasts --save-report` (code merged in commit 19748cd).
