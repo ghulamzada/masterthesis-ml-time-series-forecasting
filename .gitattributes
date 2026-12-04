@@ -1,0 +1,3 @@
+# The notebooks (with plot outputs) are much larger than the code, so GitHub would list the repo as
+# "Jupyter Notebook 100%". Treat them as documentation, which keeps them out of the language stats.
+*.ipynb linguist-documentation
